@@ -1,0 +1,1629 @@
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import {
+  INITIAL_BOOKMARKS,
+  INITIAL_CLUBS,
+  INITIAL_COMMENTS,
+  INITIAL_DISCUSSIONS,
+  INITIAL_EVENTS,
+  INITIAL_EXPERIENCES,
+  INITIAL_IDEAS,
+  INITIAL_NOTIFICATIONS,
+  INITIAL_PROJECTS,
+  INITIAL_PROJECT_JOIN_REQUESTS,
+  INITIAL_USERS,
+} from '@/data/mockData'
+import { isSupabaseConfigured, supabase } from '@/lib/supabase'
+import type {
+  Bookmark,
+  CampusEvent,
+  Club,
+  ClubApplication,
+  ClubInterviewDetails,
+  Comment,
+  Discussion,
+  DiscussionCategory,
+  EventExperience,
+  EventExperienceCategory,
+  ExperienceAttachment,
+  Idea,
+  IdeaCategory,
+  IdeaStatus,
+  NotificationItem,
+  PostType,
+  Project,
+  ProjectDomain,
+  ProjectJoinRequest,
+  RecruitmentStatus,
+  UserProfile,
+} from '@/types/campus'
+
+const STORAGE_KEY = 'campusconnect_state_v2'
+
+interface StoredState {
+  users: UserProfile[]
+  currentUserId: string | null
+  clubs: Club[]
+  ideas: Idea[]
+  projects: Project[]
+  joinRequests: ProjectJoinRequest[]
+  experiences: EventExperience[]
+  discussions: Discussion[]
+  comments: Comment[]
+  bookmarks: Bookmark[]
+  events: CampusEvent[]
+  clubApplications: ClubApplication[]
+  notifications: NotificationItem[]
+}
+
+export interface ToastMessage {
+  id: string
+  title: string
+  description?: string
+  variant?: 'default' | 'success' | 'error'
+}
+
+function getDefaultState(): StoredState {
+  return {
+    users: INITIAL_USERS,
+    currentUserId: null,
+    clubs: INITIAL_CLUBS,
+    ideas: INITIAL_IDEAS,
+    projects: INITIAL_PROJECTS,
+    joinRequests: INITIAL_PROJECT_JOIN_REQUESTS,
+    experiences: INITIAL_EXPERIENCES,
+    discussions: INITIAL_DISCUSSIONS,
+    comments: INITIAL_COMMENTS,
+    bookmarks: INITIAL_BOOKMARKS,
+    events: INITIAL_EVENTS,
+    clubApplications: [],
+    notifications: INITIAL_NOTIFICATIONS,
+  }
+}
+
+function loadInitialState(): StoredState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (!raw) return getDefaultState()
+    const parsed = JSON.parse(raw) as Partial<StoredState>
+    const def = getDefaultState()
+    return {
+      users: parsed.users?.length ? parsed.users : def.users,
+      currentUserId: parsed.currentUserId !== undefined ? parsed.currentUserId : def.currentUserId,
+      clubs: parsed.clubs?.length ? parsed.clubs : def.clubs,
+      ideas: parsed.ideas ?? def.ideas,
+      projects: parsed.projects ?? def.projects,
+      joinRequests: parsed.joinRequests ?? def.joinRequests,
+      experiences: parsed.experiences ?? def.experiences,
+      discussions: parsed.discussions ?? def.discussions,
+      comments: parsed.comments ?? def.comments,
+      bookmarks: parsed.bookmarks ?? def.bookmarks,
+      events: parsed.events ?? def.events,
+      clubApplications: parsed.clubApplications ?? def.clubApplications,
+      notifications: parsed.notifications ?? def.notifications,
+    }
+  } catch {
+    return getDefaultState()
+  }
+}
+
+function generateId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
+}
+
+export interface CreateIdeaInput {
+  title: string
+  description: string
+  category: IdeaCategory
+  tags: string[]
+  clubId?: string
+  expectedImpact?: string
+}
+
+export interface CreateProjectInput {
+  title: string
+  description: string
+  domain: ProjectDomain
+  technologies: string[]
+  requiredSkills: string[]
+  teamSize: number
+  openRoles: string[]
+  timeline: string
+  clubId?: string
+  repoUrl?: string
+}
+
+export interface CreateExperienceInput {
+  eventName: string
+  organizer: string
+  eventCategory: EventExperienceCategory
+  eventDate: string
+  title: string
+  detailedExperience: string
+  whatLearned: string
+  preparationTips: string
+  whatWentWell: string
+  whatCouldImprove: string
+  adviceForFuture: string
+  attachments: ExperienceAttachment[]
+  tags: string[]
+  clubId?: string
+}
+
+export interface CreateDiscussionInput {
+  title: string
+  body: string
+  category: DiscussionCategory
+  tags: string[]
+  clubId?: string
+}
+
+export interface SubmitClubApplicationInput {
+  clubId: string
+  studentName: string
+  studentRollId: string
+  email: string
+  department: string
+  academicYear: string
+  motivation: string
+  skillsToContribute: string
+  interests: string
+  previousExperience?: string
+  additionalInfo?: string
+}
+
+interface CampusContextValue {
+  users: UserProfile[]
+  currentUser: UserProfile | null
+  clubs: Club[]
+  ideas: Idea[]
+  projects: Project[]
+  joinRequests: ProjectJoinRequest[]
+  experiences: EventExperience[]
+  discussions: Discussion[]
+  comments: Comment[]
+  bookmarks: Bookmark[]
+  events: CampusEvent[]
+  clubApplications: ClubApplication[]
+  notifications: NotificationItem[]
+  toasts: ToastMessage[]
+  isSupabaseReady: boolean
+  globalSearch: string
+  setGlobalSearch: (q: string) => void
+  dismissToast: (id: string) => void
+  showToast: (title: string, description?: string, variant?: ToastMessage['variant']) => void
+  getUserById: (id: string) => UserProfile | undefined
+  getClubById: (id?: string) => Club | undefined
+  getCommentsFor: (targetType: PostType, targetId: string) => Comment[]
+  isBookmarked: (targetType: PostType, targetId: string) => boolean
+  toggleBookmark: (targetType: PostType, targetId: string) => void
+
+  // Auth & Profile
+  loginDemoUser: (userId: string) => void
+  loginWithEmail: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>
+  registerAccount: (input: {
+    fullName: string
+    email: string
+    password: string
+    department: string
+    academicYear: string
+  }) => Promise<{ ok: boolean; error?: string }>
+  logout: () => Promise<void>
+  updateProfile: (updates: Partial<Omit<UserProfile, 'id' | 'email' | 'joinedAt'>>) => void
+
+  // Ideas
+  createIdea: (input: CreateIdeaInput) => Idea | null
+  updateIdeaStatus: (ideaId: string, status: IdeaStatus) => void
+  toggleIdeaVote: (ideaId: string) => void
+  deleteIdea: (ideaId: string) => void
+
+  // Projects
+  createProject: (input: CreateProjectInput) => Project | null
+  toggleProjectVote: (projectId: string) => void
+  updateProjectStatus: (projectId: string, status: RecruitmentStatus) => void
+  requestToJoinProject: (input: {
+    projectId: string
+    desiredRole: string
+    pitch: string
+    portfolioUrl?: string
+  }) => void
+  respondToJoinRequest: (requestId: string, decision: 'Accepted' | 'Rejected') => void
+  deleteProject: (projectId: string) => void
+
+  // Event Experiences
+  createExperience: (input: CreateExperienceInput) => EventExperience | null
+  toggleExperienceVote: (experienceId: string) => void
+  deleteExperience: (experienceId: string) => void
+
+  // Discussions
+  createDiscussion: (input: CreateDiscussionInput) => Discussion | null
+  toggleDiscussionVote: (discussionId: string) => void
+  toggleDiscussionResolved: (discussionId: string) => void
+  deleteDiscussion: (discussionId: string) => void
+
+  // Comments
+  addComment: (targetType: PostType, targetId: string, body: string, parentId?: string) => void
+  toggleCommentVote: (commentId: string) => void
+  deleteComment: (commentId: string) => void
+
+  // Clubs & Events
+  toggleClubMembership: (clubId: string) => void
+  toggleEventRsvp: (eventId: string) => void
+  isClubAdmin: (clubId: string) => boolean
+  submitClubApplication: (input: SubmitClubApplicationInput) => { ok: boolean; error?: string }
+  shortlistClubApplication: (applicationId: string, adminRemarks?: string) => void
+  scheduleClubInterview: (
+    applicationId: string,
+    interview: Omit<ClubInterviewDetails, 'scheduledAt' | 'updatedAt'>,
+  ) => void
+  markClubInterviewCompleted: (applicationId: string, adminRemarks?: string) => void
+  updateClubApplicationDecision: (
+    applicationId: string,
+    outcome: 'Selected' | 'Rejected' | 'Waitlisted',
+    publishNow: boolean,
+    adminRemarks?: string,
+  ) => void
+  publishClubApplicationResult: (applicationId: string) => void
+  respondToClubOffer: (applicationId: string, accept: boolean) => void
+
+  // Notifications & Reset
+  markNotificationRead: (notificationId: string) => void
+  markAllNotificationsRead: () => void
+  resetDemoData: () => void
+}
+
+const CampusContext = createContext<CampusContextValue | null>(null)
+
+export function CampusProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<StoredState>(() => loadInitialState())
+  const [toasts, setToasts] = useState<ToastMessage[]>([])
+  const [globalSearch, setGlobalSearch] = useState('')
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+    } catch {
+      // Ignore storage quota issues in private browsing
+    }
+  }, [state])
+
+  // Optional Supabase auth listener when credentials exist
+  useEffect(() => {
+    if (!supabase) return
+    let mounted = true
+    supabase.auth.getSession().then(({ data }) => {
+      if (!mounted || !data.session?.user) return
+      const authUser = data.session.user
+      setState((prev) => {
+        const existing = prev.users.find((u) => u.email.toLowerCase() === authUser.email?.toLowerCase())
+        if (existing) {
+          return { ...prev, currentUserId: existing.id }
+        }
+        const created: UserProfile = {
+          id: authUser.id,
+          email: authUser.email ?? 'student@campus.edu',
+          fullName: (authUser.user_metadata?.full_name as string | undefined) || 'Campus Student',
+          department: (authUser.user_metadata?.department as string | undefined) || 'Computer Science & Engineering',
+          academicYear: (authUser.user_metadata?.academic_year as string | undefined) || '2nd Year',
+          bio: 'Joined via REBUILT Auth.',
+          skills: [],
+          interests: [],
+          clubIds: [],
+          role: 'student',
+          joinedAt: new Date().toISOString(),
+        }
+        return {
+          ...prev,
+          users: [created, ...prev.users],
+          currentUserId: created.id,
+        }
+      })
+    })
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id))
+  }, [])
+
+  const showToast = useCallback(
+    (title: string, description?: string, variant: ToastMessage['variant'] = 'default') => {
+      const id = generateId('toast')
+      setToasts((prev) => [...prev, { id, title, description, variant }])
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id))
+      }, 3800)
+    },
+    [],
+  )
+
+  const currentUser = useMemo(
+    () => state.users.find((u) => u.id === state.currentUserId) ?? null,
+    [state.users, state.currentUserId],
+  )
+
+  const getUserById = useCallback(
+    (id: string) => state.users.find((u) => u.id === id),
+    [state.users],
+  )
+
+  const getClubById = useCallback(
+    (id?: string) => (id ? state.clubs.find((c) => c.id === id) : undefined),
+    [state.clubs],
+  )
+
+  const getCommentsFor = useCallback(
+    (targetType: PostType, targetId: string) =>
+      state.comments
+        .filter((c) => c.targetType === targetType && c.targetId === targetId)
+        .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
+    [state.comments],
+  )
+
+  const isBookmarked = useCallback(
+    (targetType: PostType, targetId: string) => {
+      if (!currentUser) return false
+      return state.bookmarks.some(
+        (b) => b.userId === currentUser.id && b.targetType === targetType && b.targetId === targetId,
+      )
+    },
+    [state.bookmarks, currentUser],
+  )
+
+  const requireAuth = useCallback(() => {
+    if (!currentUser) {
+      showToast('Sign in required', 'Please sign in or select a student profile to interact.', 'error')
+      return false
+    }
+    return true
+  }, [currentUser, showToast])
+
+  const pushNotification = useCallback(
+    (
+      prev: StoredState,
+      targetUserId: string,
+      title: string,
+      message: string,
+      link: string,
+      type: NotificationItem['type'],
+    ): NotificationItem[] => {
+      if (targetUserId === prev.currentUserId) return prev.notifications
+      const item: NotificationItem = {
+        id: generateId('notif'),
+        userId: targetUserId,
+        title,
+        message,
+        link,
+        type,
+        isRead: false,
+        createdAt: new Date().toISOString(),
+      }
+      return [item, ...prev.notifications]
+    },
+    [],
+  )
+
+  const toggleBookmark = useCallback(
+    (targetType: PostType, targetId: string) => {
+      if (!requireAuth() || !currentUser) return
+      let added = false
+      setState((prev) => {
+        const existing = prev.bookmarks.find(
+          (b) => b.userId === currentUser.id && b.targetType === targetType && b.targetId === targetId,
+        )
+        if (existing) {
+          added = false
+          return {
+            ...prev,
+            bookmarks: prev.bookmarks.filter((b) => b.id !== existing.id),
+          }
+        }
+        added = true
+        const next: Bookmark = {
+          id: generateId('bm'),
+          userId: currentUser.id,
+          targetType,
+          targetId,
+          createdAt: new Date().toISOString(),
+        }
+        return {
+          ...prev,
+          bookmarks: [next, ...prev.bookmarks],
+        }
+      })
+      showToast(added ? 'Saved to bookmarks' : 'Removed from bookmarks', undefined, 'success')
+    },
+    [currentUser, requireAuth, showToast],
+  )
+
+  const loginDemoUser = useCallback(
+    (userId: string) => {
+      const user = state.users.find((u) => u.id === userId)
+      if (!user) return
+      setState((prev) => ({ ...prev, currentUserId: userId }))
+      showToast(`Signed in as ${user.fullName}`, `${user.department} · ${user.academicYear}`, 'success')
+    },
+    [state.users, showToast],
+  )
+
+  const loginWithEmail = useCallback(
+    async (email: string, password: string) => {
+      const normalized = email.trim().toLowerCase()
+      if (!normalized || !password.trim()) {
+        return { ok: false, error: 'Please enter both college email and password.' }
+      }
+      if (supabase) {
+        const { data, error } = await supabase.auth.signInWithPassword({ email: normalized, password })
+        if (error) return { ok: false, error: error.message }
+        if (data.user) {
+          const matched = state.users.find((u) => u.email.toLowerCase() === normalized)
+          if (matched) {
+            setState((prev) => ({ ...prev, currentUserId: matched.id }))
+          }
+        }
+        showToast('Signed in successfully', undefined, 'success')
+        return { ok: true }
+      }
+
+      const existing = state.users.find((u) => u.email.toLowerCase() === normalized)
+      if (!existing) {
+        return {
+          ok: false,
+          error: 'No student account found for that email. Register a new account or pick a demo student.',
+        }
+      }
+      setState((prev) => ({ ...prev, currentUserId: existing.id }))
+      showToast(`Welcome back, ${existing.fullName}`, undefined, 'success')
+      return { ok: true }
+    },
+    [state.users, showToast],
+  )
+
+  const registerAccount = useCallback(
+    async (input: {
+      fullName: string
+      email: string
+      password: string
+      department: string
+      academicYear: string
+    }) => {
+      const email = input.email.trim().toLowerCase()
+      if (!input.fullName.trim() || !email.includes('@') || input.password.length < 6) {
+        return {
+          ok: false,
+          error: 'Enter your full name, a valid college email, and a password of at least 6 characters.',
+        }
+      }
+
+      if (supabase) {
+        const { data, error } = await supabase.auth.signUp({
+          email,
+          password: input.password,
+          options: {
+            data: {
+              full_name: input.fullName.trim(),
+              department: input.department,
+              academic_year: input.academicYear,
+            },
+          },
+        })
+        if (error) return { ok: false, error: error.message }
+        const newProfile: UserProfile = {
+          id: data.user?.id ?? generateId('user'),
+          email,
+          fullName: input.fullName.trim(),
+          department: input.department,
+          academicYear: input.academicYear,
+          bio: 'New member on REBUILT.',
+          skills: [],
+          interests: [],
+          clubIds: [],
+          role: 'student',
+          joinedAt: new Date().toISOString(),
+        }
+        setState((prev) => ({
+          ...prev,
+          users: [newProfile, ...prev.users],
+          currentUserId: newProfile.id,
+        }))
+        showToast('Account created!', 'Welcome to REBUILT.', 'success')
+        return { ok: true }
+      }
+
+      if (state.users.some((u) => u.email.toLowerCase() === email)) {
+        return { ok: false, error: 'An account with this college email already exists.' }
+      }
+
+      const newUser: UserProfile = {
+        id: generateId('user'),
+        email,
+        fullName: input.fullName.trim(),
+        department: input.department,
+        academicYear: input.academicYear,
+        bio: 'Excited to collaborate on campus projects and share ideas.',
+        skills: [],
+        interests: [],
+        clubIds: [],
+        role: 'student',
+        joinedAt: new Date().toISOString(),
+      }
+      setState((prev) => ({
+        ...prev,
+        users: [newUser, ...prev.users],
+        currentUserId: newUser.id,
+      }))
+      showToast('Student account created!', `Signed in as ${newUser.fullName}`, 'success')
+      return { ok: true }
+    },
+    [state.users, showToast],
+  )
+
+  const logout = useCallback(async () => {
+    if (supabase) {
+      await supabase.auth.signOut()
+    }
+    setState((prev) => ({ ...prev, currentUserId: null }))
+    showToast('Signed out', 'You can sign back in anytime.')
+  }, [showToast])
+
+  const updateProfile = useCallback(
+    (updates: Partial<Omit<UserProfile, 'id' | 'email' | 'joinedAt'>>) => {
+      if (!requireAuth() || !currentUser) return
+      setState((prev) => ({
+        ...prev,
+        users: prev.users.map((u) => (u.id === currentUser.id ? { ...u, ...updates } : u)),
+      }))
+      showToast('Profile updated', 'Your changes have been saved.', 'success')
+    },
+    [currentUser, requireAuth, showToast],
+  )
+
+  const createIdea = useCallback(
+    (input: CreateIdeaInput): Idea | null => {
+      if (!requireAuth() || !currentUser) return null
+      const now = new Date().toISOString()
+      const idea: Idea = {
+        id: generateId('idea'),
+        authorId: currentUser.id,
+        clubId: input.clubId || undefined,
+        title: input.title.trim(),
+        description: input.description.trim(),
+        category: input.category,
+        tags: input.tags,
+        status: 'Proposed',
+        expectedImpact: input.expectedImpact?.trim() || undefined,
+        upvoterIds: [currentUser.id],
+        createdAt: now,
+        updatedAt: now,
+      }
+      setState((prev) => ({ ...prev, ideas: [idea, ...prev.ideas] }))
+      showToast('Idea published!', 'Students can now upvote and discuss your suggestion.', 'success')
+      return idea
+    },
+    [currentUser, requireAuth, showToast],
+  )
+
+  const updateIdeaStatus = useCallback(
+    (ideaId: string, status: IdeaStatus) => {
+      if (!requireAuth() || !currentUser) return
+      setState((prev) => {
+        const target = prev.ideas.find((i) => i.id === ideaId)
+        if (!target) return prev
+        const nextNotifications = pushNotification(
+          prev,
+          target.authorId,
+          'Idea status updated',
+          `Your idea "${target.title}" moved to ${status}.`,
+          `/ideas/${target.id}`,
+          'status_update',
+        )
+        return {
+          ...prev,
+          ideas: prev.ideas.map((i) =>
+            i.id === ideaId ? { ...i, status, updatedAt: new Date().toISOString() } : i,
+          ),
+          notifications: nextNotifications,
+        }
+      })
+      showToast(`Status updated to ${status}`, undefined, 'success')
+    },
+    [currentUser, pushNotification, requireAuth, showToast],
+  )
+
+  const toggleIdeaVote = useCallback(
+    (ideaId: string) => {
+      if (!requireAuth() || !currentUser) return
+      setState((prev) => ({
+        ...prev,
+        ideas: prev.ideas.map((idea) => {
+          if (idea.id !== ideaId) return idea
+          const hasVoted = idea.upvoterIds.includes(currentUser.id)
+          return {
+            ...idea,
+            upvoterIds: hasVoted
+              ? idea.upvoterIds.filter((id) => id !== currentUser.id)
+              : [...idea.upvoterIds, currentUser.id],
+          }
+        }),
+      }))
+    },
+    [currentUser, requireAuth],
+  )
+
+  const deleteIdea = useCallback(
+    (ideaId: string) => {
+      if (!requireAuth() || !currentUser) return
+      setState((prev) => ({
+        ...prev,
+        ideas: prev.ideas.filter((i) => i.id !== ideaId),
+        comments: prev.comments.filter((c) => !(c.targetType === 'idea' && c.targetId === ideaId)),
+        bookmarks: prev.bookmarks.filter((b) => !(b.targetType === 'idea' && b.targetId === ideaId)),
+      }))
+      showToast('Idea deleted', undefined, 'success')
+    },
+    [currentUser, requireAuth, showToast],
+  )
+
+  const createProject = useCallback(
+    (input: CreateProjectInput): Project | null => {
+      if (!requireAuth() || !currentUser) return null
+      const now = new Date().toISOString()
+      const project: Project = {
+        id: generateId('proj'),
+        ownerId: currentUser.id,
+        clubId: input.clubId || undefined,
+        title: input.title.trim(),
+        description: input.description.trim(),
+        domain: input.domain,
+        technologies: input.technologies,
+        requiredSkills: input.requiredSkills,
+        teamSize: input.teamSize,
+        availablePositions: Math.max(1, input.teamSize - 1),
+        openRoles: input.openRoles.length ? input.openRoles : ['Contributor'],
+        recruitmentStatus: 'Recruiting',
+        timeline: input.timeline.trim() || 'Flexible semester timeline',
+        repoUrl: input.repoUrl?.trim() || undefined,
+        members: [{ userId: currentUser.id, roleTitle: 'Project Owner', joinedAt: now }],
+        upvoterIds: [currentUser.id],
+        createdAt: now,
+        updatedAt: now,
+      }
+      setState((prev) => ({ ...prev, projects: [project, ...prev.projects] }))
+      showToast('Project published!', 'Teammates can now apply to join your project.', 'success')
+      return project
+    },
+    [currentUser, requireAuth, showToast],
+  )
+
+  const toggleProjectVote = useCallback(
+    (projectId: string) => {
+      if (!requireAuth() || !currentUser) return
+      setState((prev) => ({
+        ...prev,
+        projects: prev.projects.map((p) => {
+          if (p.id !== projectId) return p
+          const hasVoted = p.upvoterIds.includes(currentUser.id)
+          return {
+            ...p,
+            upvoterIds: hasVoted
+              ? p.upvoterIds.filter((id) => id !== currentUser.id)
+              : [...p.upvoterIds, currentUser.id],
+          }
+        }),
+      }))
+    },
+    [currentUser, requireAuth],
+  )
+
+  const updateProjectStatus = useCallback(
+    (projectId: string, status: RecruitmentStatus) => {
+      if (!requireAuth()) return
+      setState((prev) => ({
+        ...prev,
+        projects: prev.projects.map((p) =>
+          p.id === projectId
+            ? {
+                ...p,
+                recruitmentStatus: status,
+                availablePositions: status === 'Team Full' || status === 'Completed' ? 0 : p.availablePositions,
+                updatedAt: new Date().toISOString(),
+              }
+            : p,
+        ),
+      }))
+      showToast(`Project status set to ${status}`, undefined, 'success')
+    },
+    [requireAuth, showToast],
+  )
+
+  const requestToJoinProject = useCallback(
+    (input: { projectId: string; desiredRole: string; pitch: string; portfolioUrl?: string }) => {
+      if (!requireAuth() || !currentUser) return
+      const existingReq = state.joinRequests.find(
+        (r) => r.projectId === input.projectId && r.applicantId === currentUser.id,
+      )
+      if (existingReq) {
+        showToast('Request already submitted', `Current status: ${existingReq.status}`, 'error')
+        return
+      }
+      const project = state.projects.find((p) => p.id === input.projectId)
+      if (!project) return
+      if (project.members.some((m) => m.userId === currentUser.id)) {
+        showToast('Already a member', 'You are already part of this project team.', 'error')
+        return
+      }
+
+      const req: ProjectJoinRequest = {
+        id: generateId('req'),
+        projectId: input.projectId,
+        applicantId: currentUser.id,
+        desiredRole: input.desiredRole,
+        pitch: input.pitch.trim(),
+        portfolioUrl: input.portfolioUrl?.trim() || undefined,
+        status: 'Pending',
+        createdAt: new Date().toISOString(),
+      }
+      setState((prev) => ({
+        ...prev,
+        joinRequests: [req, ...prev.joinRequests],
+        notifications: pushNotification(
+          prev,
+          project.ownerId,
+          'New project join request',
+          `${currentUser.fullName} applied for "${project.title}" (${input.desiredRole}).`,
+          `/projects/${project.id}`,
+          'project_request',
+        ),
+      }))
+      showToast('Join request sent!', 'The project owner will review your application.', 'success')
+    },
+    [currentUser, pushNotification, requireAuth, showToast, state.joinRequests, state.projects],
+  )
+
+  const respondToJoinRequest = useCallback(
+    (requestId: string, decision: 'Accepted' | 'Rejected') => {
+      if (!requireAuth() || !currentUser) return
+      setState((prev) => {
+        const req = prev.joinRequests.find((r) => r.id === requestId)
+        if (!req) return prev
+        const project = prev.projects.find((p) => p.id === req.projectId)
+        if (!project || project.ownerId !== currentUser.id) return prev
+
+        const updatedRequests = prev.joinRequests.map((r) =>
+          r.id === requestId ? { ...r, status: decision } : r,
+        )
+
+        let updatedProjects = prev.projects
+        if (decision === 'Accepted') {
+          updatedProjects = prev.projects.map((p) => {
+            if (p.id !== project.id) return p
+            if (p.members.some((m) => m.userId === req.applicantId)) return p
+            const newMembers = [
+              ...p.members,
+              {
+                userId: req.applicantId,
+                roleTitle: req.desiredRole,
+                joinedAt: new Date().toISOString(),
+              },
+            ]
+            const remaining = Math.max(0, p.teamSize - newMembers.length)
+            return {
+              ...p,
+              members: newMembers,
+              availablePositions: remaining,
+              openRoles: p.openRoles.filter((role) => role !== req.desiredRole),
+              recruitmentStatus: remaining === 0 ? 'Team Full' : p.recruitmentStatus,
+              updatedAt: new Date().toISOString(),
+            }
+          })
+        }
+
+        const nextNotifications = pushNotification(
+          prev,
+          req.applicantId,
+          `Project request ${decision.toLowerCase()}`,
+          `Your request to join "${project.title}" as ${req.desiredRole} was ${decision.toLowerCase()}.`,
+          `/projects/${project.id}`,
+          'project_decision',
+        )
+
+        return {
+          ...prev,
+          joinRequests: updatedRequests,
+          projects: updatedProjects,
+          notifications: nextNotifications,
+        }
+      })
+      showToast(`Applicant ${decision.toLowerCase()}`, undefined, 'success')
+    },
+    [currentUser, pushNotification, requireAuth, showToast],
+  )
+
+  const deleteProject = useCallback(
+    (projectId: string) => {
+      if (!requireAuth() || !currentUser) return
+      setState((prev) => ({
+        ...prev,
+        projects: prev.projects.filter((p) => p.id !== projectId),
+        joinRequests: prev.joinRequests.filter((r) => r.projectId !== projectId),
+        comments: prev.comments.filter((c) => !(c.targetType === 'project' && c.targetId === projectId)),
+        bookmarks: prev.bookmarks.filter((b) => !(b.targetType === 'project' && b.targetId === projectId)),
+      }))
+      showToast('Project deleted', undefined, 'success')
+    },
+    [currentUser, requireAuth, showToast],
+  )
+
+  const createExperience = useCallback(
+    (input: CreateExperienceInput): EventExperience | null => {
+      if (!requireAuth() || !currentUser) return null
+      const exp: EventExperience = {
+        id: generateId('exp'),
+        authorId: currentUser.id,
+        clubId: input.clubId || undefined,
+        eventName: input.eventName.trim(),
+        organizer: input.organizer.trim(),
+        eventCategory: input.eventCategory,
+        eventDate: input.eventDate,
+        title: input.title.trim(),
+        detailedExperience: input.detailedExperience.trim(),
+        whatLearned: input.whatLearned.trim(),
+        preparationTips: input.preparationTips.trim(),
+        whatWentWell: input.whatWentWell.trim(),
+        whatCouldImprove: input.whatCouldImprove.trim(),
+        adviceForFuture: input.adviceForFuture.trim(),
+        attachments: input.attachments,
+        tags: input.tags,
+        upvoterIds: [currentUser.id],
+        createdAt: new Date().toISOString(),
+      }
+      setState((prev) => ({ ...prev, experiences: [exp, ...prev.experiences] }))
+      showToast(
+        'Experience shared!',
+        'Your insights are now part of the campus knowledge repository.',
+        'success',
+      )
+      return exp
+    },
+    [currentUser, requireAuth, showToast],
+  )
+
+  const toggleExperienceVote = useCallback(
+    (experienceId: string) => {
+      if (!requireAuth() || !currentUser) return
+      setState((prev) => ({
+        ...prev,
+        experiences: prev.experiences.map((exp) => {
+          if (exp.id !== experienceId) return exp
+          const hasVoted = exp.upvoterIds.includes(currentUser.id)
+          return {
+            ...exp,
+            upvoterIds: hasVoted
+              ? exp.upvoterIds.filter((id) => id !== currentUser.id)
+              : [...exp.upvoterIds, currentUser.id],
+          }
+        }),
+      }))
+    },
+    [currentUser, requireAuth],
+  )
+
+  const deleteExperience = useCallback(
+    (experienceId: string) => {
+      if (!requireAuth() || !currentUser) return
+      setState((prev) => ({
+        ...prev,
+        experiences: prev.experiences.filter((e) => e.id !== experienceId),
+        comments: prev.comments.filter(
+          (c) => !(c.targetType === 'experience' && c.targetId === experienceId),
+        ),
+        bookmarks: prev.bookmarks.filter(
+          (b) => !(b.targetType === 'experience' && b.targetId === experienceId),
+        ),
+      }))
+      showToast('Experience deleted', undefined, 'success')
+    },
+    [currentUser, requireAuth, showToast],
+  )
+
+  const createDiscussion = useCallback(
+    (input: CreateDiscussionInput): Discussion | null => {
+      if (!requireAuth() || !currentUser) return null
+      const now = new Date().toISOString()
+      const disc: Discussion = {
+        id: generateId('disc'),
+        authorId: currentUser.id,
+        clubId: input.clubId || undefined,
+        title: input.title.trim(),
+        body: input.body.trim(),
+        category: input.category,
+        tags: input.tags,
+        isResolved: false,
+        upvoterIds: [currentUser.id],
+        createdAt: now,
+        updatedAt: now,
+      }
+      setState((prev) => ({ ...prev, discussions: [disc, ...prev.discussions] }))
+      showToast('Discussion started!', 'Community members can now reply.', 'success')
+      return disc
+    },
+    [currentUser, requireAuth, showToast],
+  )
+
+  const toggleDiscussionVote = useCallback(
+    (discussionId: string) => {
+      if (!requireAuth() || !currentUser) return
+      setState((prev) => ({
+        ...prev,
+        discussions: prev.discussions.map((d) => {
+          if (d.id !== discussionId) return d
+          const hasVoted = d.upvoterIds.includes(currentUser.id)
+          return {
+            ...d,
+            upvoterIds: hasVoted
+              ? d.upvoterIds.filter((id) => id !== currentUser.id)
+              : [...d.upvoterIds, currentUser.id],
+          }
+        }),
+      }))
+    },
+    [currentUser, requireAuth],
+  )
+
+  const toggleDiscussionResolved = useCallback(
+    (discussionId: string) => {
+      if (!requireAuth()) return
+      setState((prev) => ({
+        ...prev,
+        discussions: prev.discussions.map((d) =>
+          d.id === discussionId ? { ...d, isResolved: !d.isResolved } : d,
+        ),
+      }))
+    },
+    [requireAuth],
+  )
+
+  const deleteDiscussion = useCallback(
+    (discussionId: string) => {
+      if (!requireAuth() || !currentUser) return
+      setState((prev) => ({
+        ...prev,
+        discussions: prev.discussions.filter((d) => d.id !== discussionId),
+        comments: prev.comments.filter(
+          (c) => !(c.targetType === 'discussion' && c.targetId === discussionId),
+        ),
+        bookmarks: prev.bookmarks.filter(
+          (b) => !(b.targetType === 'discussion' && b.targetId === discussionId),
+        ),
+      }))
+      showToast('Discussion deleted', undefined, 'success')
+    },
+    [currentUser, requireAuth, showToast],
+  )
+
+  const addComment = useCallback(
+    (targetType: PostType, targetId: string, body: string, parentId?: string) => {
+      if (!requireAuth() || !currentUser) return
+      if (!body.trim()) return
+      const newComment: Comment = {
+        id: generateId('comm'),
+        authorId: currentUser.id,
+        targetType,
+        targetId,
+        parentId,
+        body: body.trim(),
+        upvoterIds: [currentUser.id],
+        createdAt: new Date().toISOString(),
+      }
+      setState((prev) => {
+        let ownerId: string | undefined
+        let title = ''
+        let link = '/'
+        if (targetType === 'idea') {
+          const item = prev.ideas.find((i) => i.id === targetId)
+          ownerId = item?.authorId
+          title = item?.title ?? ''
+          link = `/ideas/${targetId}`
+        } else if (targetType === 'project') {
+          const item = prev.projects.find((p) => p.id === targetId)
+          ownerId = item?.ownerId
+          title = item?.title ?? ''
+          link = `/projects/${targetId}`
+        } else if (targetType === 'experience') {
+          const item = prev.experiences.find((e) => e.id === targetId)
+          ownerId = item?.authorId
+          title = item?.title ?? ''
+          link = `/experiences/${targetId}`
+        } else {
+          const item = prev.discussions.find((d) => d.id === targetId)
+          ownerId = item?.authorId
+          title = item?.title ?? ''
+          link = `/discussions/${targetId}`
+        }
+        const nextNotifications = ownerId
+          ? pushNotification(
+              prev,
+              ownerId,
+              'New comment on your post',
+              `${currentUser.fullName} commented on "${title}".`,
+              link,
+              'comment',
+            )
+          : prev.notifications
+
+        return {
+          ...prev,
+          comments: [...prev.comments, newComment],
+          notifications: nextNotifications,
+        }
+      })
+      showToast(parentId ? 'Reply posted' : 'Comment posted', undefined, 'success')
+    },
+    [currentUser, pushNotification, requireAuth, showToast],
+  )
+
+  const toggleCommentVote = useCallback(
+    (commentId: string) => {
+      if (!requireAuth() || !currentUser) return
+      setState((prev) => ({
+        ...prev,
+        comments: prev.comments.map((c) => {
+          if (c.id !== commentId) return c
+          const hasVoted = c.upvoterIds.includes(currentUser.id)
+          return {
+            ...c,
+            upvoterIds: hasVoted
+              ? c.upvoterIds.filter((id) => id !== currentUser.id)
+              : [...c.upvoterIds, currentUser.id],
+          }
+        }),
+      }))
+    },
+    [currentUser, requireAuth],
+  )
+
+  const deleteComment = useCallback(
+    (commentId: string) => {
+      if (!requireAuth()) return
+      setState((prev) => ({
+        ...prev,
+        comments: prev.comments.filter((c) => c.id !== commentId && c.parentId !== commentId),
+      }))
+      showToast('Comment removed', undefined, 'success')
+    },
+    [requireAuth, showToast],
+  )
+
+  const toggleClubMembership = useCallback(
+    (clubId: string) => {
+      if (!requireAuth() || !currentUser) return
+      let joined = false
+      setState((prev) => {
+        const club = prev.clubs.find((c) => c.id === clubId)
+        if (!club) return prev
+        const isMember = club.memberIds.includes(currentUser.id)
+        joined = !isMember
+        return {
+          ...prev,
+          clubs: prev.clubs.map((c) =>
+            c.id === clubId
+              ? {
+                  ...c,
+                  memberIds: isMember
+                    ? c.memberIds.filter((id) => id !== currentUser.id)
+                    : [...c.memberIds, currentUser.id],
+                }
+              : c,
+          ),
+          users: prev.users.map((u) =>
+            u.id === currentUser.id
+              ? {
+                  ...u,
+                  clubIds: isMember
+                    ? u.clubIds.filter((id) => id !== clubId)
+                    : [...u.clubIds, clubId],
+                }
+              : u,
+          ),
+        }
+      })
+      showToast(joined ? 'Joined club!' : 'Left club', undefined, 'success')
+    },
+    [currentUser, requireAuth, showToast],
+  )
+
+  const toggleEventRsvp = useCallback(
+    (eventId: string) => {
+      if (!requireAuth() || !currentUser) return
+      let registered = false
+      setState((prev) => ({
+        ...prev,
+        events: prev.events.map((evt) => {
+          if (evt.id !== eventId) return evt
+          const isGoing = evt.rsvpUserIds.includes(currentUser.id)
+          registered = !isGoing
+          return {
+            ...evt,
+            rsvpUserIds: isGoing
+              ? evt.rsvpUserIds.filter((id) => id !== currentUser.id)
+              : [...evt.rsvpUserIds, currentUser.id],
+          }
+        }),
+      }))
+      showToast(registered ? 'RSVP confirmed' : 'RSVP cancelled', undefined, 'success')
+    },
+    [currentUser, requireAuth, showToast],
+  )
+
+  const isClubAdmin = useCallback(
+    (clubId: string) => {
+      if (!currentUser) return false
+      const club = state.clubs.find((c) => c.id === clubId)
+      if (!club) return false
+      return (
+        currentUser.role === 'club_lead' &&
+        club.coreTeam.some((member) => member.userId === currentUser.id)
+      )
+    },
+    [currentUser, state.clubs],
+  )
+
+  const submitClubApplication = useCallback(
+    (input: SubmitClubApplicationInput): { ok: boolean; error?: string } => {
+      if (!requireAuth() || !currentUser) {
+        return { ok: false, error: 'Please sign in to apply.' }
+      }
+
+      const club = state.clubs.find((c) => c.id === input.clubId)
+      if (!club) {
+        return { ok: false, error: 'Club not found.' }
+      }
+
+      if (club.memberIds.includes(currentUser.id)) {
+        return { ok: false, error: 'You are already a confirmed member of this club.' }
+      }
+
+      const duplicate = state.clubApplications.some(
+        (app) => app.clubId === input.clubId && app.studentId === currentUser.id,
+      )
+      if (duplicate) {
+        return { ok: false, error: 'You have already submitted an application to this club.' }
+      }
+
+      const now = new Date().toISOString()
+      const newApplication: ClubApplication = {
+        id: generateId('clubapp'),
+        clubId: input.clubId,
+        studentId: currentUser.id,
+        studentName: input.studentName.trim(),
+        studentRollId: input.studentRollId.trim(),
+        email: input.email.trim(),
+        department: input.department.trim(),
+        academicYear: input.academicYear.trim(),
+        motivation: input.motivation.trim(),
+        skillsToContribute: input.skillsToContribute.trim(),
+        interests: input.interests.trim(),
+        previousExperience: input.previousExperience?.trim() || undefined,
+        additionalInfo: input.additionalInfo?.trim() || undefined,
+        status: 'Pending Review',
+        resultPublished: false,
+        membershipConfirmed: false,
+        createdAt: now,
+        updatedAt: now,
+      }
+
+      setState((prev) => {
+        let nextNotifications = prev.notifications
+        const studentNotif: NotificationItem = {
+          id: generateId('notif'),
+          userId: currentUser.id,
+          title: `Application submitted to ${club.name}`,
+          message:
+            'Your application has been submitted successfully. You can track its progress in My Club Applications.',
+          link: `/clubs?tab=applications`,
+          type: 'club',
+          isRead: false,
+          createdAt: now,
+        }
+        nextNotifications = [studentNotif, ...nextNotifications]
+
+        club.coreTeam.forEach((lead) => {
+          nextNotifications = pushNotification(
+            prev,
+            lead.userId,
+            `New application for ${club.name}`,
+            `${newApplication.studentName} (${newApplication.studentRollId}) applied for membership.`,
+            `/clubs?tab=admin&clubId=${club.id}`,
+            'club',
+          )
+        })
+
+        return {
+          ...prev,
+          clubApplications: [newApplication, ...prev.clubApplications],
+          notifications: nextNotifications,
+        }
+      })
+
+      showToast(
+        'Application Submitted',
+        'Your application has been submitted successfully. You can track its progress in My Club Applications.',
+        'success',
+      )
+      return { ok: true }
+    },
+    [currentUser, requireAuth, showToast, state.clubApplications, state.clubs],
+  )
+
+  const shortlistClubApplication = useCallback(
+    (applicationId: string, adminRemarks?: string) => {
+      if (!requireAuth() || !currentUser) return
+      const target = state.clubApplications.find((a) => a.id === applicationId)
+      if (!target || !isClubAdmin(target.clubId)) return
+      const club = state.clubs.find((c) => c.id === target.clubId)
+      const now = new Date().toISOString()
+
+      setState((prev) => ({
+        ...prev,
+        clubApplications: prev.clubApplications.map((a) =>
+          a.id === applicationId
+            ? {
+                ...a,
+                status: 'Shortlisted',
+                adminRemarks: adminRemarks !== undefined ? adminRemarks : a.adminRemarks,
+                updatedAt: now,
+              }
+            : a,
+        ),
+        notifications: pushNotification(
+          prev,
+          target.studentId,
+          `Shortlisted by ${club?.name ?? 'Club'}`,
+          `Congratulations! Your application to ${club?.name ?? 'the club'} has been shortlisted for an interview.`,
+          '/clubs?tab=applications',
+          'club',
+        ),
+      }))
+      showToast('Applicant shortlisted', `${target.studentName} has been shortlisted.`, 'success')
+    },
+    [currentUser, isClubAdmin, requireAuth, showToast, state.clubApplications, state.clubs],
+  )
+
+  const scheduleClubInterview = useCallback(
+    (applicationId: string, interview: Omit<ClubInterviewDetails, 'scheduledAt' | 'updatedAt'>) => {
+      if (!requireAuth() || !currentUser) return
+      const target = state.clubApplications.find((a) => a.id === applicationId)
+      if (!target || !isClubAdmin(target.clubId)) return
+      const club = state.clubs.find((c) => c.id === target.clubId)
+      const now = new Date().toISOString()
+      const isReschedule = Boolean(target.interview)
+
+      setState((prev) => ({
+        ...prev,
+        clubApplications: prev.clubApplications.map((a) =>
+          a.id === applicationId
+            ? {
+                ...a,
+                status: 'Interview Scheduled',
+                interview: {
+                  ...interview,
+                  scheduledAt: a.interview?.scheduledAt ?? now,
+                  updatedAt: isReschedule ? now : undefined,
+                },
+                updatedAt: now,
+              }
+            : a,
+        ),
+        notifications: pushNotification(
+          prev,
+          target.studentId,
+          isReschedule
+            ? `Interview rescheduled · ${club?.name ?? 'Club'}`
+            : `Interview scheduled · ${club?.name ?? 'Club'}`,
+          `${interview.date} at ${interview.time} (${interview.mode}) · ${interview.venueOrLink}`,
+          '/clubs?tab=applications',
+          'club',
+        ),
+      }))
+      showToast(
+        isReschedule ? 'Interview rescheduled' : 'Interview scheduled',
+        `${target.studentName} has been notified.`,
+        'success',
+      )
+    },
+    [currentUser, isClubAdmin, requireAuth, showToast, state.clubApplications, state.clubs],
+  )
+
+  const markClubInterviewCompleted = useCallback(
+    (applicationId: string, adminRemarks?: string) => {
+      if (!requireAuth() || !currentUser) return
+      const target = state.clubApplications.find((a) => a.id === applicationId)
+      if (!target || !isClubAdmin(target.clubId)) return
+      const club = state.clubs.find((c) => c.id === target.clubId)
+      const now = new Date().toISOString()
+
+      setState((prev) => ({
+        ...prev,
+        clubApplications: prev.clubApplications.map((a) =>
+          a.id === applicationId
+            ? {
+                ...a,
+                status: 'Interview Completed',
+                adminRemarks: adminRemarks !== undefined ? adminRemarks : a.adminRemarks,
+                updatedAt: now,
+              }
+            : a,
+        ),
+        notifications: pushNotification(
+          prev,
+          target.studentId,
+          `Interview completed · ${club?.name ?? 'Club'}`,
+          `Your interview with ${club?.name ?? 'the club'} is marked completed. Final results will be published soon.`,
+          '/clubs?tab=applications',
+          'club',
+        ),
+      }))
+      showToast('Interview marked completed', undefined, 'success')
+    },
+    [currentUser, isClubAdmin, requireAuth, showToast, state.clubApplications, state.clubs],
+  )
+
+  const updateClubApplicationDecision = useCallback(
+    (
+      applicationId: string,
+      outcome: 'Selected' | 'Rejected' | 'Waitlisted',
+      publishNow: boolean,
+      adminRemarks?: string,
+    ) => {
+      if (!requireAuth() || !currentUser) return
+      const target = state.clubApplications.find((a) => a.id === applicationId)
+      if (!target || !isClubAdmin(target.clubId)) return
+      const club = state.clubs.find((c) => c.id === target.clubId)
+      const now = new Date().toISOString()
+
+      setState((prev) => ({
+        ...prev,
+        clubApplications: prev.clubApplications.map((a) =>
+          a.id === applicationId
+            ? {
+                ...a,
+                finalOutcome: outcome,
+                resultPublished: publishNow,
+                status: publishNow ? outcome : a.status,
+                adminRemarks: adminRemarks !== undefined ? adminRemarks : a.adminRemarks,
+                updatedAt: now,
+              }
+            : a,
+        ),
+        notifications: publishNow
+          ? pushNotification(
+              prev,
+              target.studentId,
+              `Final result published · ${club?.name ?? 'Club'}`,
+              outcome === 'Selected'
+                ? `Congratulations! You have been selected for ${club?.name ?? 'the club'}. Confirm your membership in My Applications.`
+                : `Your application status for ${club?.name ?? 'the club'} has been updated to ${outcome}.`,
+              '/clubs?tab=applications',
+              'club',
+            )
+          : prev.notifications,
+      }))
+
+      showToast(
+        publishNow ? `Result published: ${outcome}` : `Decision saved (${outcome})`,
+        publishNow
+          ? `${target.studentName} has been notified.`
+          : 'Saved privately. Publish when ready for the student to view.',
+        'success',
+      )
+    },
+    [currentUser, isClubAdmin, requireAuth, showToast, state.clubApplications, state.clubs],
+  )
+
+  const publishClubApplicationResult = useCallback(
+    (applicationId: string) => {
+      if (!requireAuth() || !currentUser) return
+      const target = state.clubApplications.find((a) => a.id === applicationId)
+      if (!target || !target.finalOutcome || !isClubAdmin(target.clubId)) return
+      const club = state.clubs.find((c) => c.id === target.clubId)
+      const outcome = target.finalOutcome
+      const now = new Date().toISOString()
+
+      setState((prev) => ({
+        ...prev,
+        clubApplications: prev.clubApplications.map((a) =>
+          a.id === applicationId
+            ? {
+                ...a,
+                resultPublished: true,
+                status: outcome,
+                updatedAt: now,
+              }
+            : a,
+        ),
+        notifications: pushNotification(
+          prev,
+          target.studentId,
+          `Final result published · ${club?.name ?? 'Club'}`,
+          outcome === 'Selected'
+            ? `Congratulations! You have been selected for ${club?.name ?? 'the club'}. Confirm your membership in My Applications.`
+            : `Your application result for ${club?.name ?? 'the club'} is now available: ${outcome}.`,
+          '/clubs?tab=applications',
+          'club',
+        ),
+      }))
+      showToast('Final result published', `${target.studentName} can now view the outcome.`, 'success')
+    },
+    [currentUser, isClubAdmin, requireAuth, showToast, state.clubApplications, state.clubs],
+  )
+
+  const respondToClubOffer = useCallback(
+    (applicationId: string, accept: boolean) => {
+      if (!requireAuth() || !currentUser) return
+      const target = state.clubApplications.find((a) => a.id === applicationId)
+      if (
+        !target ||
+        target.studentId !== currentUser.id ||
+        !target.resultPublished ||
+        target.finalOutcome !== 'Selected'
+      ) {
+        return
+      }
+      const club = state.clubs.find((c) => c.id === target.clubId)
+      const now = new Date().toISOString()
+
+      setState((prev) => ({
+        ...prev,
+        clubApplications: prev.clubApplications.map((a) =>
+          a.id === applicationId
+            ? {
+                ...a,
+                membershipConfirmed: accept,
+                membershipDeclined: !accept,
+                updatedAt: now,
+              }
+            : a,
+        ),
+        clubs: accept
+          ? prev.clubs.map((c) =>
+              c.id === target.clubId && !c.memberIds.includes(currentUser.id)
+                ? { ...c, memberIds: [...c.memberIds, currentUser.id] }
+                : c,
+            )
+          : prev.clubs,
+        users: accept
+          ? prev.users.map((u) =>
+              u.id === currentUser.id && !u.clubIds.includes(target.clubId)
+                ? { ...u, clubIds: [...u.clubIds, target.clubId] }
+                : u,
+            )
+          : prev.users,
+        notifications: [
+          {
+            id: generateId('notif'),
+            userId: currentUser.id,
+            title: accept
+              ? `Membership confirmed · ${club?.name ?? 'Club'}`
+              : `Offer declined · ${club?.name ?? 'Club'}`,
+            message: accept
+              ? `Welcome to ${club?.name ?? 'the club'}! Your membership is now active.`
+              : `You declined the membership offer for ${club?.name ?? 'the club'}.`,
+            link: `/clubs/${target.clubId}`,
+            type: 'club',
+            isRead: false,
+            createdAt: now,
+          },
+          ...prev.notifications,
+        ],
+      }))
+
+      showToast(
+        accept ? `Welcome to ${club?.name ?? 'the club'}!` : 'Offer declined',
+        accept ? 'Your club membership is now active.' : undefined,
+        accept ? 'success' : 'default',
+      )
+    },
+    [currentUser, requireAuth, showToast, state.clubApplications, state.clubs],
+  )
+
+  const markNotificationRead = useCallback((notificationId: string) => {
+    setState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.map((n) =>
+        n.id === notificationId ? { ...n, isRead: true } : n,
+      ),
+    }))
+  }, [])
+
+  const markAllNotificationsRead = useCallback(() => {
+    if (!currentUser) return
+    setState((prev) => ({
+      ...prev,
+      notifications: prev.notifications.map((n) =>
+        n.userId === currentUser.id ? { ...n, isRead: true } : n,
+      ),
+    }))
+  }, [currentUser])
+
+  const resetDemoData = useCallback(() => {
+    const fresh = getDefaultState()
+    setState(fresh)
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh))
+    showToast('Demo data restored', 'All sample posts and profiles are reset.', 'success')
+  }, [showToast])
+
+  const value: CampusContextValue = {
+    users: state.users,
+    currentUser,
+    clubs: state.clubs,
+    ideas: state.ideas,
+    projects: state.projects,
+    joinRequests: state.joinRequests,
+    experiences: state.experiences,
+    discussions: state.discussions,
+    comments: state.comments,
+    bookmarks: state.bookmarks,
+    events: state.events,
+    clubApplications: state.clubApplications,
+    notifications: state.notifications,
+    toasts,
+    isSupabaseReady: isSupabaseConfigured,
+    globalSearch,
+    setGlobalSearch,
+    dismissToast,
+    showToast,
+    getUserById,
+    getClubById,
+    getCommentsFor,
+    isBookmarked,
+    toggleBookmark,
+    loginDemoUser,
+    loginWithEmail,
+    registerAccount,
+    logout,
+    updateProfile,
+    createIdea,
+    updateIdeaStatus,
+    toggleIdeaVote,
+    deleteIdea,
+    createProject,
+    toggleProjectVote,
+    updateProjectStatus,
+    requestToJoinProject,
+    respondToJoinRequest,
+    deleteProject,
+    createExperience,
+    toggleExperienceVote,
+    deleteExperience,
+    createDiscussion,
+    toggleDiscussionVote,
+    toggleDiscussionResolved,
+    deleteDiscussion,
+    addComment,
+    toggleCommentVote,
+    deleteComment,
+    toggleClubMembership,
+    toggleEventRsvp,
+    isClubAdmin,
+    submitClubApplication,
+    shortlistClubApplication,
+    scheduleClubInterview,
+    markClubInterviewCompleted,
+    updateClubApplicationDecision,
+    publishClubApplicationResult,
+    respondToClubOffer,
+    markNotificationRead,
+    markAllNotificationsRead,
+    resetDemoData,
+  }
+
+  return <CampusContext.Provider value={value}>{children}</CampusContext.Provider>
+}
+
+export function useCampus() {
+  const ctx = useContext(CampusContext)
+  if (!ctx) throw new Error('useCampus must be used inside CampusProvider')
+  return ctx
+}
+
