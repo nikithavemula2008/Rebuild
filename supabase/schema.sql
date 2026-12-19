@@ -355,7 +355,8 @@ begin
 end;
 $$;
 
--- Only the idea's author, its club's core team or staff may change an idea's status.
+-- Only club leads / admins (staff) or the idea's club core team may change an idea's status.
+-- Authors can edit their idea's content but not its status.
 create or replace function public.guard_idea_status()
 returns trigger
 language plpgsql security definer set search_path = public
@@ -363,10 +364,9 @@ as $$
 begin
   if new.status is distinct from old.status
      and auth.uid() is not null
-     and auth.uid() <> old.author_id
      and not public.is_staff()
      and not (old.club_id is not null and public.is_club_core(old.club_id)) then
-    raise exception 'Only the author or club leads can change the status of this idea';
+    raise exception 'Only club leads or the club core team can change the status of this idea';
   end if;
   -- Nobody but the author may edit the content.
   if auth.uid() is not null and auth.uid() <> old.author_id

@@ -48,7 +48,7 @@ Row Level Security is on for every table:
 
 - students can edit only their own profile, posts, comments, votes, bookmarks and RSVPs
 - `profiles.role` can't be changed from the app, so nobody can promote themselves
-- only the author, a club lead or the club's core team can change an idea's status
+- only a club lead or the idea's club core team can change an idea's status (authors can't mark their own idea Approved or Implemented)
 - only the club's core team can move an application through recruitment; students can only accept or decline a published offer
 - notifications for other people go through the `notify()` function
 
@@ -83,7 +83,13 @@ Build command `npm run build`, output folder `dist`. Add the two `VITE_SUPABASE_
 src/
   pages/            one file per route (loaded on demand)
   components/       UI, layout, forms, club recruitment
-  context/          CampusProvider (state + actions) and the useCampus hook
+  context/
+    CampusContext.tsx   CampusProvider: state, Supabase session, shared helpers
+    actions/            one hook per feature: auth, ideas, projects, experiences,
+                        discussions, comments, clubs, notifications
+    store.ts            state shape, demo data, helpers shared by the hooks
+    campus-context.ts   context type and the useCampus() hook pages use
+  lib/supabase.ts   loads the Supabase library only when keys are set
   lib/remote.ts     Supabase reads and writes
   lib/image.ts      in-browser image resizing for uploads
   lib/demoAuth.ts   password check for demo mode
