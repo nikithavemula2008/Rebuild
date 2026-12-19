@@ -20,7 +20,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { useCampus } from '@/context/CampusContext'
+import { useCampus } from '@/context/campus-context'
 import { formatShortDate } from '@/lib/utils'
 
 export function ClubDetailPage() {

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input, Select, Textarea } from '@/components/ui/input'
-import { useCampus } from '@/context/CampusContext'
+import { useCampus } from '@/context/campus-context'
 import { DISCUSSION_CATEGORIES, type DiscussionCategory } from '@/types/campus'
 
 export function DiscussionForm({ onBack }: { onBack: () => void }) {

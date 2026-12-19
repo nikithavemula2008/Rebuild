@@ -5,7 +5,7 @@ import { IdeaStatusBadge, ProjectStatusBadge } from '@/components/shared/StatusB
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { useCampus } from '@/context/CampusContext'
+import { useCampus } from '@/context/campus-context'
 import { formatRelativeDate, formatShortDate } from '@/lib/utils'
 import type { Discussion, EventExperience, Idea, Project } from '@/types/campus'
 

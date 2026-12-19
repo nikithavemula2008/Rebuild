@@ -24,7 +24,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ToastViewport } from '@/components/ui/toast-viewport'
-import { useCampus } from '@/context/CampusContext'
+import { useCampus } from '@/context/campus-context'
 import { cn, formatRelativeDate } from '@/lib/utils'
 
 const NAV_ITEMS = [

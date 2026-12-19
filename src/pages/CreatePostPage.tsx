@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,7 +13,7 @@ import { ExperienceForm } from '@/components/create/ExperienceForm'
 import { IdeaForm } from '@/components/create/IdeaForm'
 import { ProjectForm } from '@/components/create/ProjectForm'
 import { Card, CardContent } from '@/components/ui/card'
-import { useCampus } from '@/context/CampusContext'
+import { useCampus } from '@/context/campus-context'
 import type { PostType } from '@/types/campus'
 
 const POST_OPTIONS: Array<{
@@ -72,11 +72,13 @@ export function CreatePostPage() {
       : null,
   )
 
-  useEffect(() => {
+  const [lastParamType, setLastParamType] = useState(paramType)
+  if (paramType !== lastParamType) {
+    setLastParamType(paramType)
     if (paramType && ['idea', 'project', 'experience', 'discussion'].includes(paramType)) {
       setSelectedType(paramType)
     }
-  }, [paramType])
+  }
 
   const chooseType = (type: PostType) => {
     setSelectedType(type)

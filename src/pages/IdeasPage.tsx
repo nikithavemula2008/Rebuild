@@ -5,7 +5,7 @@ import { IdeaCard } from '@/components/shared/PostCards'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input, Select } from '@/components/ui/input'
-import { useCampus } from '@/context/CampusContext'
+import { useCampus } from '@/context/campus-context'
 import { IDEA_CATEGORIES, IDEA_STATUSES } from '@/types/campus'
 
 type SortOption = 'newest' | 'popular' | 'discussed'

@@ -5,7 +5,7 @@ import { ProjectCard } from '@/components/shared/PostCards'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input, Select } from '@/components/ui/input'
-import { useCampus } from '@/context/CampusContext'
+import { useCampus } from '@/context/campus-context'
 import { PROJECT_DOMAINS, RECRUITMENT_STATUSES } from '@/types/campus'
 
 export function ProjectsPage() {

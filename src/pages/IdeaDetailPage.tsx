@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Select } from '@/components/ui/input'
-import { useCampus } from '@/context/CampusContext'
+import { useCampus } from '@/context/campus-context'
 import { cn, formatShortDate } from '@/lib/utils'
 import { IDEA_STATUSES, type IdeaStatus } from '@/types/campus'
 
@@ -31,6 +31,7 @@ export function IdeaDetailPage() {
     getClubById,
     toggleIdeaVote,
     updateIdeaStatus,
+    canManageIdeaStatus,
     deleteIdea,
     isBookmarked,
     toggleBookmark,
@@ -59,8 +60,7 @@ export function IdeaDetailPage() {
   const club = getClubById(idea.clubId)
   const hasVoted = currentUser ? idea.upvoterIds.includes(currentUser.id) : false
   const saved = isBookmarked('idea', idea.id)
-  const canManageStatus =
-    currentUser && (currentUser.id === idea.authorId || currentUser.role === 'club_lead')
+  const canManageStatus = canManageIdeaStatus(idea)
   const isOwner = currentUser?.id === idea.authorId
 
   const currentStageIndex = IDEA_STATUSES.indexOf(idea.status)

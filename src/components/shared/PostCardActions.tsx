@@ -1,6 +1,6 @@
 import { ArrowBigUp, Bookmark, MessageSquare } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useCampus } from '@/context/CampusContext'
+import { useCampus } from '@/context/campus-context'
 import { cn } from '@/lib/utils'
 import type { PostType } from '@/types/campus'
 

@@ -26,7 +26,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input, Select, Textarea } from '@/components/ui/input'
-import { useCampus } from '@/context/CampusContext'
+import { useCampus } from '@/context/campus-context'
+import { compressImage } from '@/lib/image'
 
 const YEARS = ['1st Year', '2nd Year', '3rd Year', '4th Year', 'Postgraduate']
 
@@ -41,6 +42,8 @@ export function ProfilePage() {
     comments,
     updateProfile,
     resetDemoData,
+    showToast,
+    isSupabaseReady,
   } = useCampus()
 
   const [editing, setEditing] = useState(false)
@@ -66,14 +69,16 @@ export function ProfilePage() {
     setEditing(true)
   }
 
-  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
+  const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.currentTarget
+    const file = input.files?.[0]
+    input.value = ''
     if (!file) return
-    const reader = new FileReader()
-    reader.onload = () => {
-      if (typeof reader.result === 'string') setAvatarUrl(reader.result)
+    try {
+      setAvatarUrl(await compressImage(file, 256, 0.85))
+    } catch (err) {
+      showToast('Could not use that photo', err instanceof Error ? err.message : undefined, 'error')
     }
-    reader.readAsDataURL(file)
   }
 
   const handleSave = (e: React.FormEvent) => {
@@ -151,7 +156,7 @@ export function ProfilePage() {
                       {currentUser.fullName}
                     </h1>
                     <Badge variant="default">{currentUser.academicYear}</Badge>
-                    {currentUser.role === 'club_lead' && (
+                    {currentUser.role !== 'student' && (
                       <Badge variant="emerald">Club / Chapter Lead</Badge>
                     )}
                   </div>
@@ -171,15 +176,17 @@ export function ProfilePage() {
                   <Edit3 className="h-4 w-4" />
                   Edit Profile
                 </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-[#958B83]"
-                  onClick={() => setConfirmReset(true)}
-                >
-                  <RotateCcw className="h-4 w-4" />
-                  Reset Demo Data
-                </Button>
+                {!isSupabaseReady && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-[#958B83]"
+                    onClick={() => setConfirmReset(true)}
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    Reset Demo Data
+                  </Button>
+                )}
               </div>
             </div>
           ) : (
@@ -192,7 +199,7 @@ export function ProfilePage() {
                   <input
                     type="file"
                     accept="image/*"
-                    onChange={handleAvatarUpload}
+                    onChange={(e) => void handleAvatarUpload(e)}
                     className="sr-only"
                   />
                 </label>

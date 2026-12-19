@@ -4,7 +4,10 @@ import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input, Select, Textarea } from '@/components/ui/input'
-import { useCampus } from '@/context/CampusContext'
+import { useCampus } from '@/context/campus-context'
+import { compressImage } from '@/lib/image'
+
+const MAX_ATTACHMENTS = 3
 import {
   EVENT_EXPERIENCE_CATEGORIES,
   type EventExperienceCategory,
@@ -33,25 +36,25 @@ export function ExperienceForm({ onBack }: { onBack: () => void }) {
   const [attachments, setAttachments] = useState<ExperienceAttachment[]>([])
   const [error, setError] = useState<string | null>(null)
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files
-    if (!files?.length) return
-    Array.from(files).slice(0, 3).forEach((file) => {
-      const reader = new FileReader()
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          setAttachments((prev) => [
-            ...prev,
-            {
-              id: `att-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-              name: file.name,
-              url: reader.result as string,
-            },
-          ])
-        }
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.currentTarget
+    const files = Array.from(input.files ?? [])
+    input.value = ''
+    if (!files.length) return
+    const room = MAX_ATTACHMENTS - attachments.length
+    if (room <= 0) {
+      setError(`You can attach up to ${MAX_ATTACHMENTS} images.`)
+      return
+    }
+    setError(files.length > room ? `Only the first ${room} image(s) were added (limit ${MAX_ATTACHMENTS}).` : null)
+    for (const file of files.slice(0, room)) {
+      try {
+        const url = await compressImage(file)
+        setAttachments((prev) => [...prev, { id: crypto.randomUUID(), name: file.name, url }])
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not add that image.')
       }
-      reader.readAsDataURL(file)
-    })
+    }
   }
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -277,7 +280,7 @@ export function ExperienceForm({ onBack }: { onBack: () => void }) {
 
           <div>
             <label className="mb-1.5 block text-xs font-medium text-[#E7E0D6]">
-              Optional Photographs or Diagrams (up to 3 images)
+              Optional Photographs or Diagrams (up to 3 images, resized automatically)
             </label>
             <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-[#190B12] px-4 py-4 text-xs font-medium text-[#C8C0B8] hover:border-[#4F46E5] hover:bg-[#FFD54F]/10">
               <ImagePlus className="h-4 w-4 text-[#FFD54F]" />
@@ -286,7 +289,7 @@ export function ExperienceForm({ onBack }: { onBack: () => void }) {
                 type="file"
                 accept="image/*"
                 multiple
-                onChange={handleImageUpload}
+                onChange={(e) => void handleImageUpload(e)}
                 className="sr-only"
               />
             </label>

@@ -1,5 +1,5 @@
 import { CheckCircle2, Info, X, AlertCircle } from 'lucide-react'
-import { useCampus } from '@/context/CampusContext'
+import { useCampus } from '@/context/campus-context'
 
 export function ToastViewport() {
   const { toasts, dismissToast } = useCampus()

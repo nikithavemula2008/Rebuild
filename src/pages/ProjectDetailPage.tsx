@@ -21,7 +21,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input, Select, Textarea } from '@/components/ui/input'
-import { useCampus } from '@/context/CampusContext'
+import { useCampus } from '@/context/campus-context'
 import { cn, formatRelativeDate } from '@/lib/utils'
 import { RECRUITMENT_STATUSES, type RecruitmentStatus } from '@/types/campus'
 

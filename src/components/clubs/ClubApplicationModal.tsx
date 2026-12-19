@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Send } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -10,7 +10,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Input, Select, Textarea } from '@/components/ui/input'
-import { useCampus } from '@/context/CampusContext'
+import { useCampus } from '@/context/campus-context'
 import type { Club } from '@/types/campus'
 
 const DEPARTMENTS = [
@@ -53,10 +53,14 @@ export function ClubApplicationModal({
   const [error, setError] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
 
-  useEffect(() => {
-    if (!open || !currentUser) return
+  // Prefill from the profile each time the dialog opens.
+  const openKey = open && currentUser ? `${club?.id ?? ''}:${currentUser.id}` : null
+  const [prefilledFor, setPrefilledFor] = useState<string | null>(null)
+  if (openKey !== prefilledFor) {
+    setPrefilledFor(openKey)
+    if (openKey && currentUser) {
     setStudentName(currentUser.fullName)
-    setStudentRollId(currentUser.id.toUpperCase())
+    setStudentRollId('')
     setEmail(currentUser.email)
     setDepartment(currentUser.department || DEPARTMENTS[0])
     setAcademicYear(currentUser.academicYear || '2nd Year')
@@ -66,7 +70,8 @@ export function ClubApplicationModal({
     setPreviousExperience('')
     setAdditionalInfo('')
     setError(null)
-  }, [open, currentUser])
+    }
+  }
 
   if (!club) return null
 

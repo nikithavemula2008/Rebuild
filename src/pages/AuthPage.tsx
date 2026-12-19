@@ -30,7 +30,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input, Select, Textarea } from '@/components/ui/input'
-import { useCampus } from '@/context/CampusContext'
+import { useCampus } from '@/context/campus-context'
 
 const DEPARTMENTS = [
   'Computer Science & Engineering',
@@ -186,6 +186,7 @@ export function AuthPage() {
   const [department, setDepartment] = useState(DEPARTMENTS[0])
   const [academicYear, setAcademicYear] = useState('2nd Year')
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
@@ -207,6 +208,7 @@ export function AuthPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
+    setNotice(null)
     setSubmitting(true)
     try {
       const result =
@@ -222,6 +224,12 @@ export function AuthPage() {
 
       if (!result.ok) {
         setError(result.error ?? 'Authentication failed.')
+        return
+      }
+      if (result.notice) {
+        setNotice(result.notice)
+        setMode('login')
+        setPassword('')
         return
       }
       navigate('/')
@@ -586,8 +594,8 @@ export function AuthPage() {
                           className="pr-9"
                           placeholder={
                             mode === 'register'
-                              ? 'Minimum 6 characters'
-                              : 'Enter any password in demo'
+                              ? 'Minimum 8 characters'
+                              : 'Enter your password'
                           }
                         />
                         <button
@@ -605,6 +613,11 @@ export function AuthPage() {
                       </div>
                     </div>
 
+                    {notice && (
+                      <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                        {notice}
+                      </p>
+                    )}
                     {error && (
                       <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
                         {error}

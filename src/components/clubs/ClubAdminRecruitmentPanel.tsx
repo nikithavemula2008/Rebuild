@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input, Select, Textarea } from '@/components/ui/input'
-import { useCampus } from '@/context/CampusContext'
+import { useCampus } from '@/context/campus-context'
 import { formatShortDate } from '@/lib/utils'
 import type { ClubApplication } from '@/types/campus'
 
