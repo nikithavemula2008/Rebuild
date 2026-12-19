@@ -202,6 +202,7 @@ export function AuthDialog({ open, onOpenChange }: AuthDialogProps) {
           </Button>
         </form>
 
+        {!isSupabaseReady && (
         <div className="mt-5 border-t border-[rgba(255,213,79,0.18)] pt-4">
           <p className="text-xs font-medium uppercase tracking-wider text-[#958B83]">
             Quick Demo Student Switcher
@@ -244,6 +245,7 @@ export function AuthDialog({ open, onOpenChange }: AuthDialogProps) {
             })}
           </div>
         </div>
+        )}
       </DialogContent>
     </Dialog>
   )

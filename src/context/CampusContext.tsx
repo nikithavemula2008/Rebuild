@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import {
   INITIAL_BOOKMARKS,
   INITIAL_CLUBS,
@@ -13,6 +13,9 @@ import {
   INITIAL_USERS,
 } from '@/data/mockData'
 import { isSupabaseConfigured, supabase } from '@/lib/supabase'
+import { loadRemoteData, pushChanges } from '@/lib/api/remote'
+import { notificationFromRow, type NotificationRow } from '@/lib/api/mappers'
+import { emptyCampusData, type CampusData } from '@/lib/api/types'
 import type {
   Bookmark,
   CampusEvent,
@@ -39,20 +42,8 @@ import type {
 
 const STORAGE_KEY = 'campusconnect_state_v2'
 
-interface StoredState {
-  users: UserProfile[]
+interface StoredState extends CampusData {
   currentUserId: string | null
-  clubs: Club[]
-  ideas: Idea[]
-  projects: Project[]
-  joinRequests: ProjectJoinRequest[]
-  experiences: EventExperience[]
-  discussions: Discussion[]
-  comments: Comment[]
-  bookmarks: Bookmark[]
-  events: CampusEvent[]
-  clubApplications: ClubApplication[]
-  notifications: NotificationItem[]
 }
 
 export interface ToastMessage {
@@ -63,6 +54,8 @@ export interface ToastMessage {
 }
 
 function getDefaultState(): StoredState {
+  // Connected mode: data comes from Supabase, never from the bundled demo set.
+  if (isSupabaseConfigured) return { ...emptyCampusData(), currentUserId: null }
   return {
     users: INITIAL_USERS,
     currentUserId: null,
@@ -81,6 +74,7 @@ function getDefaultState(): StoredState {
 }
 
 function loadInitialState(): StoredState {
+  if (isSupabaseConfigured) return getDefaultState()
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
     if (!raw) return getDefaultState()
@@ -106,8 +100,9 @@ function loadInitialState(): StoredState {
   }
 }
 
-function generateId(prefix: string): string {
-  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
+// Database primary keys are UUIDs, so ids are generated as UUIDs in both demo and connected mode.
+function generateId(_prefix: string): string {
+  return crypto.randomUUID()
 }
 
 export interface CreateIdeaInput {
@@ -278,7 +273,9 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastMessage[]>([])
   const [globalSearch, setGlobalSearch] = useState('')
 
+  // Demo mode persists to localStorage. Connected mode never does: Supabase is the source of truth.
   useEffect(() => {
+    if (isSupabaseConfigured) return
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
     } catch {
@@ -286,42 +283,9 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     }
   }, [state])
 
-  // Optional Supabase auth listener when credentials exist
-  useEffect(() => {
-    if (!supabase) return
-    let mounted = true
-    supabase.auth.getSession().then(({ data }) => {
-      if (!mounted || !data.session?.user) return
-      const authUser = data.session.user
-      setState((prev) => {
-        const existing = prev.users.find((u) => u.email.toLowerCase() === authUser.email?.toLowerCase())
-        if (existing) {
-          return { ...prev, currentUserId: existing.id }
-        }
-        const created: UserProfile = {
-          id: authUser.id,
-          email: authUser.email ?? 'student@campus.edu',
-          fullName: (authUser.user_metadata?.full_name as string | undefined) || 'Campus Student',
-          department: (authUser.user_metadata?.department as string | undefined) || 'Computer Science & Engineering',
-          academicYear: (authUser.user_metadata?.academic_year as string | undefined) || '2nd Year',
-          bio: 'Joined via REBUILT Auth.',
-          skills: [],
-          interests: [],
-          clubIds: [],
-          role: 'student',
-          joinedAt: new Date().toISOString(),
-        }
-        return {
-          ...prev,
-          users: [created, ...prev.users],
-          currentUserId: created.id,
-        }
-      })
-    })
-    return () => {
-      mounted = false
-    }
-  }, [])
+  // ---- Supabase sync -------------------------------------------------------
+  const baselineRef = useRef<StoredState>(state)
+  const queueRef = useRef<Promise<void>>(Promise.resolve())
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id))
@@ -342,6 +306,86 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     () => state.users.find((u) => u.id === state.currentUserId) ?? null,
     [state.users, state.currentUserId],
   )
+
+  /** Replace local state with what the database says (waits for pending writes first). */
+  const hydrate = useCallback(
+    async (waitForWrites = true) => {
+      if (!supabase) return
+      if (waitForWrites) await queueRef.current
+      try {
+        const { data } = await supabase.auth.getSession()
+        const authUser = data.session?.user ?? null
+        const remote = await loadRemoteData(
+          supabase,
+          authUser ? { id: authUser.id, email: authUser.email ?? '' } : null,
+        )
+        const next: StoredState = {
+          ...remote,
+          currentUserId: authUser && remote.users.some((u) => u.id === authUser.id) ? authUser.id : null,
+        }
+        baselineRef.current = next
+        setState(next)
+      } catch (err) {
+        showToast('Could not load campus data', err instanceof Error ? err.message : undefined, 'error')
+      }
+    },
+    [showToast],
+  )
+
+  // Load on start and whenever the signed-in user changes.
+  useEffect(() => {
+    if (!supabase) return
+    void hydrate()
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_IN' && session?.user.id === baselineRef.current.currentUserId) return
+      if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') void hydrate()
+    })
+    return () => sub.subscription.unsubscribe()
+  }, [hydrate])
+
+  // Write-through: every state change is diffed against the last synced state and saved.
+  useEffect(() => {
+    const client = supabase
+    if (!client) return
+    const previous = baselineRef.current
+    if (previous === state) return
+    baselineRef.current = state
+    const userId = state.currentUserId
+    if (!userId) return
+    queueRef.current = queueRef.current.then(async () => {
+      try {
+        await pushChanges(client, previous, state, userId)
+      } catch (err) {
+        showToast('Could not save your changes', err instanceof Error ? err.message : undefined, 'error')
+        await hydrate(false) // roll back to what the server actually has
+      }
+    })
+  }, [state, hydrate, showToast])
+
+  // Live notifications created by database triggers.
+  useEffect(() => {
+    if (!supabase || !state.currentUserId) return
+    const client = supabase
+    const uid = state.currentUserId
+    const channel = client
+      .channel(`notifications:${uid}`)
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${uid}` },
+        (payload) => {
+          const item = notificationFromRow(payload.new as NotificationRow)
+          setState((prev) =>
+            prev.notifications.some((n) => n.id === item.id)
+              ? prev
+              : { ...prev, notifications: [item, ...prev.notifications] },
+          )
+        },
+      )
+      .subscribe()
+    return () => {
+      void client.removeChannel(channel)
+    }
+  }, [state.currentUserId])
 
   const getUserById = useCallback(
     (id: string) => state.users.find((u) => u.id === id),
@@ -388,7 +432,8 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
       link: string,
       type: NotificationItem['type'],
     ): NotificationItem[] => {
-      if (targetUserId === prev.currentUserId) return prev.notifications
+      // Connected mode: database triggers create notifications for other people.
+      if (isSupabaseConfigured || targetUserId === prev.currentUserId) return prev.notifications
       const item: NotificationItem = {
         id: generateId('notif'),
         userId: targetUserId,
@@ -439,6 +484,10 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
 
   const loginDemoUser = useCallback(
     (userId: string) => {
+      if (isSupabaseConfigured) {
+        showToast('Demo profiles are disabled', 'Sign in with your college email.', 'error')
+        return
+      }
       const user = state.users.find((u) => u.id === userId)
       if (!user) return
       setState((prev) => ({ ...prev, currentUserId: userId }))
@@ -454,14 +503,9 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: 'Please enter both college email and password.' }
       }
       if (supabase) {
-        const { data, error } = await supabase.auth.signInWithPassword({ email: normalized, password })
+        const { error } = await supabase.auth.signInWithPassword({ email: normalized, password })
         if (error) return { ok: false, error: error.message }
-        if (data.user) {
-          const matched = state.users.find((u) => u.email.toLowerCase() === normalized)
-          if (matched) {
-            setState((prev) => ({ ...prev, currentUserId: matched.id }))
-          }
-        }
+        // onAuthStateChange loads the profile and data.
         showToast('Signed in successfully', undefined, 'success')
         return { ok: true }
       }
@@ -509,24 +553,11 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
           },
         })
         if (error) return { ok: false, error: error.message }
-        const newProfile: UserProfile = {
-          id: data.user?.id ?? generateId('user'),
-          email,
-          fullName: input.fullName.trim(),
-          department: input.department,
-          academicYear: input.academicYear,
-          bio: 'New member on REBUILT.',
-          skills: [],
-          interests: [],
-          clubIds: [],
-          role: 'student',
-          joinedAt: new Date().toISOString(),
+        // The database trigger creates the profile; onAuthStateChange loads it once there is a session.
+        if (!data.session) {
+          showToast('Check your inbox', 'Confirm your e-mail address, then sign in.', 'success')
+          return { ok: true }
         }
-        setState((prev) => ({
-          ...prev,
-          users: [newProfile, ...prev.users],
-          currentUserId: newProfile.id,
-        }))
         showToast('Account created!', 'Welcome to REBUILT.', 'success')
         return { ok: true }
       }
@@ -1547,6 +1578,10 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   }, [currentUser])
 
   const resetDemoData = useCallback(() => {
+    if (isSupabaseConfigured) {
+      showToast('Not available', 'Demo data is only used when Supabase is not configured.', 'error')
+      return
+    }
     const fresh = getDefaultState()
     setState(fresh)
     localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh))

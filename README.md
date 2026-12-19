@@ -1,32 +1,65 @@
-# React + TypeScript + Vite
+# CampusConnect
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A campus community platform: clubs and recruitment, ideas with voting, project team-finding, event experiences, discussions, bookmarks and notifications.
 
-Currently, two official plugins are available:
+React 19 · TypeScript · Vite · Tailwind 4 · Supabase (Postgres, Auth, Storage, Realtime)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Two modes
 
-## React Compiler
+| Mode | When | Data |
+| --- | --- | --- |
+| Demo | `VITE_SUPABASE_*` empty | Sample data in `localStorage` |
+| Connected | `VITE_SUPABASE_*` set | Supabase is the source of truth |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Quick start
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+cp .env.example .env     # optional: add your Supabase URL + anon key
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Backend setup (Supabase)
+
+In the Supabase SQL editor, run in order:
+
+1. `supabase/schema.sql`: base tables
+2. `supabase/migrations/0002_backend_upgrade.sql`: votes, RSVPs, club applications, triggers, RLS, storage, search
+3. `supabase/seed.sql`: clubs and events (optional; regenerate with `npx tsx scripts/generate-seed.ts > supabase/seed.sql`)
+
+Then in **Authentication → Providers** keep e-mail enabled (and decide whether to require confirmation).
+To make someone an admin or club lead, set `profiles.role` from the SQL editor (the API refuses role changes).
+Make a club lead a core-team member with a `club_members` row where `is_core_team = true`.
+
+### How it works
+
+- `src/lib/api/remote.ts` loads everything on start / sign-in and writes changes back. The context
+  diffs each state change and sends only what changed. If a write is rejected (for example by RLS)
+  the user sees a toast and the state rolls back to the server's copy.
+- Row Level Security is the real authorisation. The browser only holds the anon key.
+- Notifications are created by database triggers (votes, comments, join requests and decisions,
+  idea status, club application results) and arrive live through Realtime.
+- Votes live in one `votes` table. Deleting a post cleans up its votes, comments and bookmarks.
+- Attachments and avatars upload to Storage (`experience-attachments`, `avatars`) into a per-user folder.
+- E-mail addresses are not readable by other users (column-level grant on `profiles`).
+- `searchPosts()` in `src/lib/api/search.ts` calls the `search_posts` SQL function (trigram-indexed).
+
+### Known limits
+
+- The newest 500 rows per table are loaded; older content needs paging (not in the UI yet).
+- A student can read their own application row, including a result before the club publishes it.
+- Votes, comments and bookmarks reference posts without a foreign key (triggers keep them consistent).
+
+## Tests
+
+```bash
+npm test          # unit tests (diff, mappers, sync planning)
+npm run test:sql  # applies schema + migration + seed to a throw-away local Postgres and runs RLS tests
+npm run build
+```
+
+## Deploy
+
+Vercel: import the repo, add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as environment variables.
+`vercel.json` already rewrites all routes to `index.html`. In Supabase, add your deployed URL under
+**Authentication → URL Configuration**.

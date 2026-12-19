@@ -95,7 +95,7 @@ export interface UserProfile {
   skills: string[]
   interests: string[]
   clubIds: string[]
-  role: 'student' | 'club_lead'
+  role: 'student' | 'club_lead' | 'admin'
   joinedAt: string
 }
 
