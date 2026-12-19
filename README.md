@@ -1,32 +1,94 @@
-# React + TypeScript + Vite
+# REBUILT
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+**Reimagine. Reconnect. Rebuild.** A campus community where students:
 
-Currently, two official plugins are available:
+- **propose ideas** for clubs and campus life, vote on them and track their status
+- **build project teams**: post a project, list open roles, review join requests
+- **share event experiences**: what they learned at hackathons, workshops and fests
+- **discuss**: questions, opportunities and club activities
+- **join clubs**: browse chapters, RSVP to events, apply, and run recruitment (shortlist → interview → result)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Built with React 19, TypeScript, Vite, Tailwind CSS 4 and Supabase.
 
-## React Compiler
+## Two ways to run it
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+| Mode | When | Data |
+|---|---|---|
+| **Demo** | No Supabase keys in `.env.local` | Sample students, clubs and posts, saved only in your browser. Use the *Instant Demo Student Login* buttons on `/login`. |
+| **Live** | Supabase keys set | Real accounts with email + password. Everyone sees the same posts, votes, comments and clubs. |
 
-## Expanding the Oxlint configuration
+## Quick start (demo mode)
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Open http://localhost:5173.
+
+## Going live with Supabase
+
+1. Create a free project at [supabase.com](https://supabase.com).
+2. In **SQL Editor**, run [`supabase/schema.sql`](supabase/schema.sql), then [`supabase/seed.sql`](supabase/seed.sql) (starter clubs and events).
+3. Copy `.env.example` to `.env.local` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (Project Settings → API).
+4. In **Authentication → URL Configuration**, set the Site URL to your deployed address so confirmation emails link back correctly.
+5. Make your first club lead (in the SQL editor):
+
+   ```sql
+   update public.profiles set role = 'club_lead' where email = 'you@college.edu';
+   insert into public.club_members (club_id, user_id, member_role, is_core_team)
+   select c.id, p.id, 'President', true
+   from public.clubs c, public.profiles p
+   where c.slug = 'acm-coding-chapter' and p.email = 'you@college.edu';
+   ```
+
+### What the database enforces
+
+Row Level Security is on for every table:
+
+- students can edit only their own profile, posts, comments, votes, bookmarks and RSVPs
+- `profiles.role` can't be changed from the app, so nobody can promote themselves
+- only the author, a club lead or the club's core team can change an idea's status
+- only the club's core team can move an application through recruitment; students can only accept or decline a published offer
+- notifications for other people go through the `notify()` function
+
+Known limits:
+
+- Profile emails are readable by signed-in and anonymous visitors, as in the original app.
+- A student can read a saved-but-unpublished decision on their own application through the API.
+- Images are resized in the browser and stored inline. For heavy use, move them to Supabase Storage.
+
+## Deploy
+
+The app is a static site. Both SPA rewrite files are included:
+
+- **Vercel**: `vercel.json`
+- **Netlify / Cloudflare Pages**: `public/_redirects`
+
+Build command `npm run build`, output folder `dist`. Add the two `VITE_SUPABASE_*` variables in the host's settings for live mode.
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the dev server |
+| `npm run build` | Type-check and build to `dist/` |
+| `npm run build:preview` | Build a copy that works from any folder (hash URLs), for static previews |
+| `npm run lint` | Lint with Oxlint |
+| `npm test` | Run unit tests (Vitest) |
+
+## Project layout
+
+```
+src/
+  pages/            one file per route (loaded on demand)
+  components/       UI, layout, forms, club recruitment
+  context/          CampusProvider (state + actions) and the useCampus hook
+  lib/remote.ts     Supabase reads and writes
+  lib/image.ts      in-browser image resizing for uploads
+  lib/demoAuth.ts   password check for demo mode
+  data/mockData.ts  sample data for demo mode
+supabase/
+  schema.sql        tables, policies, triggers
+  seed.sql          starter clubs and events
+```
