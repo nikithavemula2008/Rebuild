@@ -6,7 +6,6 @@ import {
   Compass,
   Cpu,
   FolderKanban,
-  GraduationCap,
   HeartHandshake,
   Layers,
   Lightbulb,
@@ -19,6 +18,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Reveal } from '@/components/ui/reveal'
+import { BrandLogo } from '@/components/shared/BrandLogo'
 
 const DIFFERENTIATORS = [
   {
@@ -216,9 +216,7 @@ export function DiscoverPage() {
       <header className="sticky top-0 z-30 border-b border-white/10 bg-[#100D0E]/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#FFD54F]/30 bg-[#FFD54F]/10 text-[#FFD54F]">
-              <GraduationCap className="h-5 w-5" />
-            </span>
+            <BrandLogo className="h-9 w-9" />
             <span className="text-base font-bold tracking-[0.12em] text-[#FAF7F2]">REBUILT</span>
           </Link>
 

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, GraduationCap, Lightbulb, LogIn } from 'lucide-react'
+import { ArrowRight, Lightbulb, LogIn } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { BulbGearScene, type IntroStage } from '@/components/landing/BulbGearScene'
+import { BrandLogo } from '@/components/shared/BrandLogo'
 
 const INTRO_STORAGE_KEY = 'rebuilt_intro_played'
 
@@ -78,9 +79,7 @@ export function LandingPage() {
       {/* Top Minimal Navigation */}
       <header className="relative z-20 mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Link to="/" className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#FFD54F]/30 bg-[#FFD54F]/10 text-[#FFD54F]">
-            <GraduationCap className="h-5 w-5" />
-          </span>
+          <BrandLogo className="h-9 w-9" />
           <span className="text-base font-bold tracking-[0.12em] text-[#FAF7F2]">REBUILT</span>
         </Link>
 

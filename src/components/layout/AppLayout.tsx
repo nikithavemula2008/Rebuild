@@ -5,7 +5,6 @@ import {
   BookOpen,
   Building2,
   FolderKanban,
-  GraduationCap,
   Home,
   Info,
   Lightbulb,
@@ -26,6 +25,7 @@ import { Input } from '@/components/ui/input'
 import { ToastViewport } from '@/components/ui/toast-viewport'
 import { useCampus } from '@/context/CampusContext'
 import { cn, formatRelativeDate } from '@/lib/utils'
+import { BrandLogo } from '@/components/shared/BrandLogo'
 
 const NAV_ITEMS = [
   { to: '/dashboard', label: 'Home / Dashboard', icon: Home, end: true },
@@ -162,9 +162,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           onClick={() => setMobileOpen(false)}
           className="flex items-center gap-2.5"
         >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#FFD54F] text-white shadow-xs">
-            <GraduationCap className="h-5 w-5" />
-          </div>
+          <BrandLogo className="h-9 w-9 shadow-xs" />
           <div>
             <span className="block text-base font-bold tracking-tight text-[#FFF8EC]">
               REBUILT
@@ -307,9 +305,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 <Menu className="h-5 w-5" />
               </button>
               <Link to="/" className="flex items-center gap-2 font-bold text-[#FFF8EC]">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FFD54F] text-white">
-                  <GraduationCap className="h-4 w-4" />
-                </span>
+                <BrandLogo className="h-7 w-7 rounded-lg" />
                 <span className="hidden sm:inline">REBUILT</span>
               </Link>
             </div>

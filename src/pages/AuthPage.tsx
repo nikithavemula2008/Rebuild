@@ -9,7 +9,6 @@ import {
   Eye,
   EyeOff,
   FolderKanban,
-  GraduationCap,
   Lightbulb,
   LogIn,
   LogOut,
@@ -31,6 +30,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input, Select, Textarea } from '@/components/ui/input'
 import { useCampus } from '@/context/CampusContext'
+import { BrandLogo } from '@/components/shared/BrandLogo'
 
 const DEPARTMENTS = [
   'Computer Science & Engineering',
@@ -263,9 +263,7 @@ export function AuthPage() {
       <header className="sticky top-0 z-30 border-b border-[rgba(255,213,79,0.18)] bg-[#100D0E]/90 backdrop-blur-xs">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <a href="#top" className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FFD54F] text-white shadow-xs">
-              <GraduationCap className="h-5 w-5" />
-            </div>
+            <BrandLogo className="h-9 w-9 shadow-xs" />
             <div>
               <span className="block text-base font-bold tracking-tight text-[#FFF8EC]">
                 REBUILT
@@ -917,9 +915,7 @@ export function AuthPage() {
       <footer className="border-t border-[rgba(255,213,79,0.18)] bg-[#211719]">
         <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-8 text-xs text-[#958B83] sm:flex-row sm:items-center sm:px-6 lg:px-8">
           <div className="flex items-center gap-2">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FFD54F] text-white">
-              <GraduationCap className="h-4 w-4" />
-            </span>
+            <BrandLogo className="h-7 w-7 rounded-lg" />
             <div>
               <span className="font-semibold text-[#FFF8EC]">REBUILT</span>
               <span className="ml-2 text-[#958B83]">

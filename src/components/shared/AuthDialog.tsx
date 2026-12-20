@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GraduationCap, LogIn, UserPlus } from 'lucide-react'
+import { LogIn, UserPlus } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input, Select } from '@/components/ui/input'
 import { useCampus } from '@/context/CampusContext'
+import { BrandLogo } from '@/components/shared/BrandLogo'
 
 interface AuthDialogProps {
   open: boolean
@@ -75,9 +76,7 @@ export function AuthDialog({ open, onOpenChange }: AuthDialogProps) {
       <DialogContent className="max-w-md">
         <DialogHeader>
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#FFD54F] text-white">
-              <GraduationCap className="h-5 w-5" />
-            </div>
+            <BrandLogo className="h-9 w-9 rounded-lg" />
             <div>
               <DialogTitle>
                 {mode === 'login' ? 'Sign in to REBUILT' : 'Create Student Account'}
