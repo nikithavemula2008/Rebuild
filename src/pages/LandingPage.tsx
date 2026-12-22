@@ -15,7 +15,7 @@ import {
 import { Link } from 'react-router-dom'
 import { BulbGearScene, type IntroStage } from '@/components/landing/BulbGearScene'
 import { DashboardPreview } from '@/components/landing/DashboardPreview'
-import { BrassDefs, Bulby, Doodle, Sparkle, Squiggle } from '@/components/landing/Doodles'
+import { BrassDefs, Bulby, Doodle, Sparkle } from '@/components/landing/Doodles'
 import { useCampus } from '@/context/campus-context'
 import gearBrass from '@/assets/gear-brass.webp'
 import gearCopper from '@/assets/gear-copper.webp'
@@ -204,9 +204,8 @@ export function LandingPage() {
               style={{ opacity: isDark ? 0.6 : 1 }}
             >
               Where campus ideas become{' '}
-              <span className="relative whitespace-nowrap text-[#FFD54F]">
+              <span className="whitespace-nowrap text-[#FFD54F]">
                 real projects
-                <Squiggle />
               </span>
               .
             </h1>

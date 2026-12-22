@@ -190,24 +190,3 @@ export function Bulby() {
     </svg>
   )
 }
-
-/** Hand-drawn underline for a highlighted word. */
-export function Squiggle() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 300 18"
-      preserveAspectRatio="none"
-      className="pointer-events-none absolute -bottom-2.5 left-0 h-3.5 w-full"
-    >
-      <path
-        d="M3 12 C 40 3, 70 16, 110 8 S 190 3, 230 10 S 285 9, 297 5"
-        fill="none"
-        stroke="#FFD54F"
-        strokeWidth="4"
-        strokeLinecap="round"
-        opacity="0.8"
-      />
-    </svg>
-  )
-}
