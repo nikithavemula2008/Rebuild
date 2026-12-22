@@ -34,6 +34,7 @@ export function IdeaDetailPage() {
     deleteIdea,
     isBookmarked,
     toggleBookmark,
+    isSupabaseReady,
   } = useCampus()
 
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -59,8 +60,15 @@ export function IdeaDetailPage() {
   const club = getClubById(idea.clubId)
   const hasVoted = currentUser ? idea.upvoterIds.includes(currentUser.id) : false
   const saved = isBookmarked('idea', idea.id)
-  const canManageStatus =
-    currentUser && (currentUser.id === idea.authorId || currentUser.role === 'club_lead')
+  // Same rule as the database (guard_idea_status): admins or the idea's club core team.
+  // In demo mode, sample club leads can also change it so the flow can be tried out.
+  const ideaClub = idea.clubId ? getClubById(idea.clubId) : undefined
+  const canManageStatus = Boolean(
+    currentUser &&
+      (currentUser.role === 'admin' ||
+        ideaClub?.coreTeam.some((m) => m.userId === currentUser.id) ||
+        (!isSupabaseReady && currentUser.role === 'club_lead')),
+  )
   const isOwner = currentUser?.id === idea.authorId
 
   const currentStageIndex = IDEA_STATUSES.indexOf(idea.status)

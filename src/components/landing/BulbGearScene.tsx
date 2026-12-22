@@ -1,6 +1,6 @@
-import bulbHanging from '@/assets/bulb-hanging.png'
-import gearBrass from '@/assets/gear-brass.png'
-import gearCopper from '@/assets/gear-copper.png'
+import bulbHanging from '@/assets/bulb-hanging.webp'
+import gearBrass from '@/assets/gear-brass.webp'
+import gearCopper from '@/assets/gear-copper.webp'
 
 export type IntroStage = 'dark' | 'activating' | 'illuminating' | 'final'
 

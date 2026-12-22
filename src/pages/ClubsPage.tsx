@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Building2, Calendar, ClipboardList, Search, ShieldCheck, Users } from 'lucide-react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { ClubAdminRecruitmentPanel } from '@/components/clubs/ClubAdminRecruitmentPanel'
@@ -33,11 +33,14 @@ export function ClubsPage() {
     return 'directory'
   })
 
-  useEffect(() => {
-    const t = searchParams.get('tab')
-    if (t === 'applications') setActiveTab('applications')
-    else if (t === 'admin' && hasAdminAccess) setActiveTab('admin')
-  }, [searchParams, hasAdminAccess])
+  // Follow ?tab= when it changes (e.g. from a notification link).
+  const tabParam = searchParams.get('tab')
+  const [lastTabParam, setLastTabParam] = useState(tabParam)
+  if (tabParam !== lastTabParam) {
+    setLastTabParam(tabParam)
+    if (tabParam === 'applications') setActiveTab('applications')
+    else if (tabParam === 'admin' && hasAdminAccess) setActiveTab('admin')
+  }
 
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All')

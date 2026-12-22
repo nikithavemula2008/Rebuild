@@ -1,4 +1,4 @@
-# CampusConnect
+# REBUILT
 
 A campus community platform: clubs and recruitment, ideas with voting, project team-finding, event experiences, discussions, bookmarks and notifications.
 
@@ -55,8 +55,16 @@ Make a club lead a core-team member with a `club_members` row where `is_core_tea
 ```bash
 npm test          # unit tests (diff, mappers, sync planning)
 npm run test:sql  # applies schema + migration + seed to a throw-away local Postgres and runs RLS tests
+npm run lint      # oxlint
 npm run build
 ```
+
+## Front end
+
+- Pages load on demand (`React.lazy`), so the first visit downloads only the landing page.
+- Landing-page art is WebP; Inter and Caveat are self-hosted with `@fontsource`, so no Google Fonts request.
+- Animations respect `prefers-reduced-motion`.
+- `npm run build:preview` makes a copy in `dist/` that runs from any folder (relative paths, hash routing).
 
 ## Deploy
 

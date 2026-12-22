@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -72,11 +72,13 @@ export function CreatePostPage() {
       : null,
   )
 
-  useEffect(() => {
+  const [lastParamType, setLastParamType] = useState(paramType)
+  if (paramType !== lastParamType) {
+    setLastParamType(paramType)
     if (paramType && ['idea', 'project', 'experience', 'discussion'].includes(paramType)) {
       setSelectedType(paramType)
     }
-  }, [paramType])
+  }
 
   const chooseType = (type: PostType) => {
     setSelectedType(type)
