@@ -187,3 +187,31 @@
     transform: none !important;
   }
 }
+
+/* Landing page: doodles, journey line, club strip */
+@keyframes landingBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes landingTwinkle { 0%, 100% { opacity: 0.3; transform: scale(0.7); } 50% { opacity: 1; transform: scale(1); } }
+@keyframes landingTravel { from { left: 0%; } to { left: 100%; } }
+@keyframes landingMarquee { to { transform: translateX(-50%); } }
+@keyframes landingWave { 0%, 55%, 100% { transform: rotate(0); } 10%, 30% { transform: rotate(16deg); } 20%, 40% { transform: rotate(-10deg); } }
+@keyframes landingTick { to { transform: rotate(360deg); } }
+
+.landing-bob { animation: landingBob 4s ease-in-out infinite; }
+.landing-twinkle { animation: landingTwinkle 2.6s ease-in-out infinite; }
+.landing-spark { animation: landingTravel 7s linear infinite; }
+.landing-track { animation: landingMarquee 45s linear infinite; }
+.landing-strip:hover .landing-track { animation-play-state: paused; }
+.landing-wave { animation: landingWave 3s ease-in-out infinite; transform-box: fill-box; transform-origin: 0% 100%; }
+.landing-tick { animation: landingTick 8s steps(12) infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.landing-hand { font-family: 'Caveat', cursive; font-weight: 700; color: #E8C27A; }
+.landing-icon { transition: transform 0.2s; }
+a:hover .landing-icon { transform: translateY(-3px) rotate(-8deg); }
+.landing-faq summary { list-style: none; cursor: pointer; }
+.landing-faq summary::-webkit-details-marker { display: none; }
+.landing-faq[open] .landing-chev { transform: rotate(180deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-bob, .landing-twinkle, .landing-spark, .landing-track, .landing-wave, .landing-tick { animation: none !important; }
+  .landing-track { flex-wrap: wrap; width: auto !important; }
+  .landing-dup { display: none !important; }
+}
