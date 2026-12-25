@@ -23,6 +23,7 @@ import {
   Users,
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { LandingBackdrop } from '@/components/landing/LandingBackdrop'
 import { LandingFooter, LandingHeader } from '@/components/landing/LandingShell'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
@@ -247,8 +248,10 @@ export function AuthPage() {
   ]
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#100D0E] text-[#FFF8EC]">
-      <LandingHeader
+    <div className="relative min-h-screen overflow-x-hidden bg-[#100C0B] text-[#FFF8EC]">
+      <LandingBackdrop />
+      <div className="relative z-10">
+        <LandingHeader
         rightActions={
           currentUser ? (
             <div className="flex items-center gap-2">
@@ -268,7 +271,7 @@ export function AuthPage() {
       />
 
       {/* Hero + Login Section */}
-      <section id="top" className="relative overflow-hidden border-b border-[rgba(255,213,79,0.18)] bg-[#100D0E]">
+      <section id="top" className="relative overflow-hidden border-b border-[rgba(255,213,79,0.18)]">
         <div
           className="pointer-events-none absolute inset-0"
           style={{
@@ -820,6 +823,7 @@ export function AuthPage() {
       </section>
 
       <LandingFooter />
+      </div>
     </div>
   )
 }

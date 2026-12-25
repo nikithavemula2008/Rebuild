@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
 import { BulbGearScene, type IntroStage } from '@/components/landing/BulbGearScene'
-import { Doodle, Sparkle } from '@/components/landing/Doodles'
+import { Sparkle } from '@/components/landing/Doodles'
+import { HeroDecorations } from '@/components/landing/HeroDecorations'
 import { ClosingBanner } from '@/components/landing/LandingShell'
 
 const INTRO_STORAGE_KEY = 'rebuilt_intro_played'
@@ -73,69 +74,73 @@ export function LandingPage() {
     <>
       {/* ───────── Hero ───────── */}
       <section
-        className="relative"
+        className="relative overflow-hidden"
         onMouseMove={handleHeroMouseMove}
         onMouseLeave={() => setParallax({ x: 0, y: 0 })}
       >
         <div
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(ellipse 85% 85% at 72% 40%, rgba(46,18,28,0.6) 0%, rgba(28,13,19,0.8) 38%, #100D0E 80%)',
-          }}
-        />
-        <div
           className="pointer-events-none absolute inset-0 transition-opacity duration-1000 ease-out"
           style={{
-            opacity: isLit ? 0.7 : isDark ? 0 : 0.2,
+            opacity: isLit ? 0.82 : isDark ? 0 : 0.24,
             background:
-              'radial-gradient(circle at 72% 42%, rgba(255,213,79,0.18) 0%, rgba(255,181,46,0.07) 24%, transparent 52%)',
+              'radial-gradient(circle at 72% 42%, rgba(255, 200, 61, 0.24) 0%, rgba(201, 122, 18, 0.11) 26%, transparent 56%)',
           }}
         />
 
-        <div className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-10 px-4 pb-20 pt-10 sm:px-6 lg:grid-cols-12 lg:px-8 lg:pb-24 lg:pt-16">
-          <div className="relative order-2 flex flex-col items-center gap-5 text-center lg:order-1 lg:col-span-6 lg:items-start lg:text-left">
-            <Sparkle size={22} style={{ right: 40, top: 6 }} />
-            <Sparkle size={12} style={{ right: 6, top: 60 }} delay=".9s" color="#FFE082" />
-            <Sparkle size={14} style={{ left: -34, top: 150 }} delay="1.7s" />
-            <Doodle name="rocket" size={60} style={{ right: -12, bottom: 118 }} delay="0.6s" />
+        <HeroDecorations />
 
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#FFD54F]/35 bg-[#FFD54F]/8 px-3.5 py-1.5 text-[13px] font-medium text-[#FFE082]">
-              <span className="h-[7px] w-[7px] rounded-full bg-[#FFD54F] shadow-[0_0_10px_#FFD54F]" />
+        <div className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-10 px-4 pb-28 pt-8 sm:px-6 lg:grid-cols-12 lg:px-8 lg:pb-32 lg:pt-12">
+          <div className="relative order-2 flex flex-col items-center gap-5 text-center lg:order-1 lg:col-span-6 lg:items-start lg:text-left">
+            <Sparkle size={22} style={{ right: 32, top: 4 }} color="#fff1b8" />
+            <Sparkle size={14} style={{ right: 0, top: 56 }} delay=".9s" color="#ffc83d" />
+            <Sparkle size={15} style={{ left: -30, top: 150 }} delay="1.7s" color="#fff1b8" />
+
+            <span className="animate-hero-up inline-flex items-center gap-2 rounded-full border border-[#ffc83d]/45 bg-[#211713]/90 px-3.5 py-1.5 text-[13px] font-medium text-[#fff1b8] shadow-[0_0_18px_rgba(255,200,61,0.14)]">
+              <span className="h-[7px] w-[7px] rounded-full bg-[#ffc83d] shadow-[0_0_10px_#ffc83d]" />
               Reimagine. Reconnect. Rebuild.
             </span>
             <h1
-              className="m-0 text-4xl font-extrabold leading-[1.04] tracking-tight text-[#FFF8EC] transition-opacity duration-1000 sm:text-5xl lg:text-[60px]"
+              className="animate-hero-up m-0 text-4xl font-extrabold leading-[1.04] tracking-tight text-[#FFF8EC] transition-opacity duration-1000 [animation-delay:80ms] sm:text-5xl lg:text-[60px]"
               style={{ opacity: isDark ? 0.6 : 1 }}
             >
               Where campus ideas become{' '}
-              <span className="whitespace-nowrap text-[#FFD54F]">
+              <span
+                className="headline-shimmer whitespace-nowrap"
+                style={{ filter: 'drop-shadow(0 0 24px rgba(255, 200, 61, 0.34))' }}
+              >
                 real projects
               </span>
               .
             </h1>
-            <p className="m-0 max-w-[540px] text-base leading-relaxed text-[#E7E0D6] sm:text-lg">
+            <div className="animate-hero-up flex items-center gap-2 [animation-delay:140ms]" aria-hidden="true">
+              <span className="h-[2.5px] w-16 rounded-full bg-gradient-to-r from-[#fff1b8] via-[#ffc83d] to-[#c97a12] shadow-[0_0_12px_rgba(255,200,61,0.6)]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#fff1b8] shadow-[0_0_8px_#ffc83d]" />
+            </div>
+            <p className="animate-hero-up m-0 max-w-[540px] text-base leading-relaxed text-[#C8BFB4] [animation-delay:180ms] sm:text-lg">
               REBUILT is one place for your college to propose improvements, find teammates, share what you learned at
               events, and join the clubs that make it happen.
             </p>
-            <div className="flex flex-col gap-3 pt-1 sm:flex-row">
+            <div className="animate-hero-up flex flex-col gap-3 pt-1 [animation-delay:240ms] sm:flex-row">
               <Link
                 to="/create?type=idea"
-                className="group inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[#FFD54F] px-6 text-[15px] font-bold text-[#141008] shadow-[0_0_30px_rgba(255,213,79,0.3)] transition hover:-translate-y-0.5 hover:bg-[#FFE082]"
+                className="group inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-[#ffc83d] px-6 text-[15px] font-bold text-[#141008] shadow-[0_0_32px_rgba(255,200,61,0.42)] transition hover:-translate-y-0.5 hover:bg-[#fff1b8] hover:shadow-[0_0_40px_rgba(255,200,61,0.6)]"
               >
                 Share your first idea
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
               </Link>
               <Link
                 to="/dashboard"
-                className="inline-flex min-h-[52px] items-center justify-center rounded-xl border border-white/20 bg-black/35 px-6 text-[15px] font-semibold transition hover:-translate-y-0.5 hover:border-[#FFD54F]/55"
+                className="inline-flex min-h-[52px] items-center justify-center rounded-xl border border-[#c97a12]/50 bg-[#1b120d]/75 px-6 text-[15px] font-semibold text-[#FFF8EC] backdrop-blur-xs transition hover:-translate-y-0.5 hover:border-[#ffc83d]/70 hover:bg-[#211713]"
               >
                 Explore the community
               </Link>
             </div>
-            <ul aria-label="What is inside" className="m-0 mt-2 flex list-none flex-wrap justify-center gap-2 p-0 lg:justify-start">
+            <ul aria-label="What is inside" className="animate-hero-up m-0 mt-2 flex list-none flex-wrap justify-center gap-2 p-0 [animation-delay:300ms] lg:justify-start">
               {HERO_TAGS.map((t) => (
-                <li key={t} className="rounded-lg border border-white/8 bg-white/5 px-3 py-1.5 text-[13px] text-[#C8C0B8]">
+                <li
+                  key={t}
+                  className="rounded-lg border border-[#FFD54F]/25 bg-[#1b120d]/85 px-3 py-1.5 text-[13px] text-[#C8BFB4] shadow-[0_0_12px_rgba(255,213,79,0.08)]"
+                >
                   {t}
                 </li>
               ))}

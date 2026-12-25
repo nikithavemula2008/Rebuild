@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { ArrowLeft, Heart, Menu, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Heart, Menu, X } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { BrassDefs, Bulby, Doodle } from '@/components/landing/Doodles'
+import { LandingBackdrop } from '@/components/landing/LandingBackdrop'
 import { BrandLogo } from '@/components/shared/BrandLogo'
 import gearBrass from '@/assets/gear-brass.webp'
 import gearCopper from '@/assets/gear-copper.webp'
@@ -23,20 +24,22 @@ export function LandingHeader({ rightActions }: { rightActions?: ReactNode }) {
   }, [pathname])
 
   return (
-    <header className="sticky top-0 z-30 w-full border-b border-white/5 bg-[#100D0E]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-30 w-full border-b border-[#B98248]/20 bg-[#100C0B]/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
         <Link to="/" className="flex items-center gap-2.5">
           <BrandLogo className="h-9 w-9" />
           <span className="text-base font-bold tracking-[0.12em]">REBUILT</span>
         </Link>
 
-        <nav aria-label="Sections" className="hidden gap-6 text-sm font-medium text-[#C8C0B8] md:flex">
+        <nav aria-label="Sections" className="hidden gap-6 text-sm font-medium text-[#C8BFB4] md:flex">
           {NAV_ITEMS.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                isActive ? 'text-[#FFD54F] transition-colors' : 'transition-colors hover:text-[#FFE082]'
+                isActive
+                  ? 'border-b-2 border-[#FFD34E] pb-0.5 text-[#FFD34E] transition-colors'
+                  : 'pb-0.5 transition-colors hover:text-[#FFE6A0]'
               }
             >
               {item.label}
@@ -50,15 +53,16 @@ export function LandingHeader({ rightActions }: { rightActions?: ReactNode }) {
           <div className="flex items-center gap-2">
             <Link
               to="/login"
-              className="hidden min-h-11 items-center px-3 text-sm font-medium text-[#E7E0D6] hover:text-[#FFE082] sm:inline-flex"
+              className="hidden min-h-11 items-center px-3 text-sm font-medium text-[#FFF8EC] hover:text-[#FFE6A0] sm:inline-flex"
             >
               Sign in
             </Link>
             <Link
               to="/login"
-              className="inline-flex min-h-11 items-center rounded-[10px] bg-[#FFD54F] px-3.5 text-xs font-semibold text-[#141008] hover:bg-[#FFE082] sm:px-4 sm:text-sm"
+              className="group inline-flex min-h-11 items-center gap-1.5 rounded-[10px] bg-[#FFD34E] px-3.5 text-xs font-semibold text-[#141008] shadow-[0_0_20px_rgba(255,211,78,0.2)] transition hover:bg-[#FFE6A0] sm:px-4 sm:text-sm"
             >
               Join your campus
+              <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
             </Link>
           </div>
         )}
@@ -112,16 +116,16 @@ export function LandingHeader({ rightActions }: { rightActions?: ReactNode }) {
 
 export function ClosingBanner() {
   return (
-    <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6 lg:px-8">
+    <section className="mx-auto max-w-6xl px-4 pb-20 pt-4 sm:px-6 lg:px-8">
       <div
-        className="relative flex flex-wrap items-center justify-between gap-6 rounded-3xl border border-[#FFD54F]/30 p-8 sm:p-12"
-        style={{ background: 'radial-gradient(circle at 85% 50%, rgba(255,213,79,0.22) 0%, transparent 45%), #211719' }}
+        className="relative flex flex-wrap items-center justify-between gap-6 rounded-3xl border border-[#B98248]/40 p-8 shadow-[0_16px_44px_rgba(0,0,0,0.45)] transition-colors duration-300 hover:border-[#FFD34E]/50 sm:p-12"
+        style={{ background: 'radial-gradient(circle at 85% 50%, rgba(255,211,78,0.2) 0%, transparent 48%), #211713' }}
       >
         <Doodle name="plane" size={60} style={{ right: 36, top: -34 }} rotate={-10} delay="0.5s" />
         <Bulby />
         <div className="flex min-w-0 flex-[1_1_360px] flex-col gap-2.5">
-          <h2 className="m-0 text-3xl font-extrabold leading-tight sm:text-4xl">Got an idea for your campus?</h2>
-          <p className="m-0 text-base leading-relaxed text-[#E7E0D6]">
+          <h2 className="m-0 text-3xl font-extrabold leading-tight text-[#FFF8EC] sm:text-4xl">Got an idea for your campus?</h2>
+          <p className="m-0 text-base leading-relaxed text-[#C8BFB4]">
             Post it in under a minute. Your classmates can upvote it and club leads take it forward.
           </p>
           <span className="landing-hand text-[22px]">Bulby is waiting for your first idea</span>
@@ -129,13 +133,13 @@ export function ClosingBanner() {
         <div className="flex flex-wrap gap-3">
           <Link
             to="/login"
-            className="inline-flex min-h-[52px] items-center rounded-xl bg-[#FFD54F] px-6 text-[15px] font-bold text-[#141008] hover:bg-[#FFE082]"
+            className="inline-flex min-h-[52px] items-center rounded-xl bg-[#FFD34E] px-6 text-[15px] font-bold text-[#141008] shadow-[0_0_24px_rgba(255,211,78,0.24)] transition hover:-translate-y-0.5 hover:bg-[#FFE6A0]"
           >
             Create your account
           </Link>
           <Link
             to="/ideas"
-            className="inline-flex min-h-[52px] items-center rounded-xl border border-white/20 px-5 text-[15px] font-semibold hover:border-[#FFD54F]/55"
+            className="inline-flex min-h-[52px] items-center rounded-xl border border-[#B98248]/45 bg-[#1B100D]/60 px-5 text-[15px] font-semibold text-[#FFF8EC] transition hover:-translate-y-0.5 hover:border-[#FFD34E]/60"
           >
             See ideas first
           </Link>
@@ -147,25 +151,29 @@ export function ClosingBanner() {
 
 export function LandingFooter() {
   return (
-    <footer className="border-t border-[#FFD54F]/12">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-[13px] text-[#958B83] sm:px-6 lg:px-8">
+    <footer className="relative z-10 border-t border-[#B98248]/25 bg-gradient-to-b from-[#1B100D]/80 to-[#100C0B]/90 backdrop-blur-xs">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none h-px w-full bg-gradient-to-r from-transparent via-[#FFD34E]/45 to-transparent"
+      />
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-[13px] text-[#C8BFB4] sm:px-6 lg:px-8">
         <span className="flex items-center gap-2.5">
           <span aria-hidden="true" className="inline-flex">
             <img src={gearBrass} alt="" className="animate-gear-slow h-[22px] w-[22px] [animation-duration:24s]" />
             <img src={gearCopper} alt="" className="animate-gear-reverse -ml-[3px] mt-2 h-4 w-4 [animation-duration:15s]" />
           </span>
           <span className="font-bold tracking-[0.12em] text-[#FFF8EC]">REBUILT</span>
-          Reimagine. Reconnect. Rebuild.
+          <span className="text-[#C8BFB4]">Reimagine. Reconnect. Rebuild.</span>
         </span>
         <nav aria-label="Footer" className="flex flex-wrap gap-5">
-          <Link to="/ideas" className="text-[#C8C0B8] hover:text-[#FFE082]">Ideas</Link>
-          <Link to="/projects" className="text-[#C8C0B8] hover:text-[#FFE082]">Projects</Link>
-          <Link to="/clubs" className="text-[#C8C0B8] hover:text-[#FFE082]">Clubs</Link>
-          <Link to="/discover" className="text-[#C8C0B8] hover:text-[#FFE082]">Discover</Link>
-          <Link to="/login" className="text-[#C8C0B8] hover:text-[#FFE082]">Sign in</Link>
+          <Link to="/ideas" className="text-[#C8BFB4] transition-colors hover:text-[#FFE6A0]">Ideas</Link>
+          <Link to="/projects" className="text-[#C8BFB4] transition-colors hover:text-[#FFE6A0]">Projects</Link>
+          <Link to="/clubs" className="text-[#C8BFB4] transition-colors hover:text-[#FFE6A0]">Clubs</Link>
+          <Link to="/discover" className="text-[#C8BFB4] transition-colors hover:text-[#FFE6A0]">Discover</Link>
+          <Link to="/login" className="text-[#C8BFB4] transition-colors hover:text-[#FFE6A0]">Sign in</Link>
         </nav>
-        <span className="inline-flex items-center gap-1.5">
-          Made on campus with <Heart className="h-3 w-3 fill-[#FFD54F] text-[#FFD54F]" aria-label="love" /> · © 2026 REBUILT
+        <span className="inline-flex items-center gap-1.5 text-[#C8BFB4]">
+          Made on campus with <Heart className="h-3 w-3 fill-[#FFD34E] text-[#FFD34E]" aria-label="love" /> · © 2026 REBUILT
         </span>
       </div>
     </footer>
@@ -180,10 +188,11 @@ interface LandingSubpageLayoutProps {
 
 export function LandingLayout() {
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#100D0E] text-[#FFF8EC]">
+    <div className="relative min-h-screen w-full overflow-x-hidden bg-[#100C0B] text-[#FFF8EC]">
       <BrassDefs />
+      <LandingBackdrop />
       <LandingHeader />
-      <main className="w-full">
+      <main className="relative z-10 w-full">
         <Outlet />
       </main>
       <LandingFooter />
