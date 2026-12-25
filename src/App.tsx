@@ -1,11 +1,24 @@
 import { lazy, Suspense, type ReactNode } from 'react'
-import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, HashRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { LandingLayout } from '@/components/landing/LandingShell'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { ToastViewport } from '@/components/ui/toast-viewport'
 import { CampusProvider } from '@/context/CampusContext'
 
 // Each page is loaded only when it is first opened, so the first visit downloads less JavaScript.
 const LandingPage = lazy(() => import('@/pages/LandingPage').then((m) => ({ default: m.LandingPage })))
+const AboutFeaturesPage = lazy(() =>
+  import('@/pages/about/AboutFeaturesPage').then((m) => ({ default: m.AboutFeaturesPage })),
+)
+const AboutHowItWorksPage = lazy(() =>
+  import('@/pages/about/AboutHowItWorksPage').then((m) => ({ default: m.AboutHowItWorksPage })),
+)
+const AboutClubsPage = lazy(() =>
+  import('@/pages/about/AboutClubsPage').then((m) => ({ default: m.AboutClubsPage })),
+)
+const AboutFaqPage = lazy(() =>
+  import('@/pages/about/AboutFaqPage').then((m) => ({ default: m.AboutFaqPage })),
+)
 const DiscoverPage = lazy(() => import('@/pages/DiscoverPage').then((m) => ({ default: m.DiscoverPage })))
 const AuthPage = lazy(() => import('@/pages/AuthPage').then((m) => ({ default: m.AuthPage })))
 const HomePage = lazy(() => import('@/pages/HomePage').then((m) => ({ default: m.HomePage })))
@@ -48,42 +61,44 @@ function Standalone({ children }: { children: ReactNode }) {
 }
 
 function AppRoutes() {
-  const location = useLocation()
-
   return (
-    <div key={location.pathname} className="animate-page-enter">
-      <Routes location={location}>
-        <Route path="/" element={<Standalone><LandingPage /></Standalone>} />
-        <Route path="/discover" element={<Standalone><DiscoverPage /></Standalone>} />
-        <Route path="/login" element={<Standalone><AuthPage /></Standalone>} />
-        <Route
-          path="*"
-          element={
-            <AppLayout>
-              <Suspense fallback={<PageFallback />}>
-                <Routes>
-                  <Route path="/dashboard" element={<HomePage />} />
-                  <Route path="/ideas" element={<IdeasPage />} />
-                  <Route path="/ideas/:id" element={<IdeaDetailPage />} />
-                  <Route path="/projects" element={<ProjectsPage />} />
-                  <Route path="/projects/:id" element={<ProjectDetailPage />} />
-                  <Route path="/experiences" element={<ExperiencesPage />} />
-                  <Route path="/experiences/:id" element={<ExperienceDetailPage />} />
-                  <Route path="/discussions" element={<DiscussionsPage />} />
-                  <Route path="/discussions/:id" element={<DiscussionDetailPage />} />
-                  <Route path="/clubs" element={<ClubsPage />} />
-                  <Route path="/clubs/:id" element={<ClubDetailPage />} />
-                  <Route path="/saved" element={<SavedPage />} />
-                  <Route path="/profile" element={<ProfilePage />} />
-                  <Route path="/create" element={<CreatePostPage />} />
-                  <Route path="*" element={<Navigate to="/dashboard" replace />} />
-                </Routes>
-              </Suspense>
-            </AppLayout>
-          }
-        />
-      </Routes>
-    </div>
+    <Routes>
+      <Route element={<Standalone><LandingLayout /></Standalone>}>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/about/features" element={<AboutFeaturesPage />} />
+        <Route path="/about/how-it-works" element={<AboutHowItWorksPage />} />
+        <Route path="/about/clubs" element={<AboutClubsPage />} />
+        <Route path="/about/faq" element={<AboutFaqPage />} />
+      </Route>
+      <Route path="/discover" element={<Standalone><DiscoverPage /></Standalone>} />
+      <Route path="/login" element={<Standalone><AuthPage /></Standalone>} />
+      <Route
+        path="*"
+        element={
+          <AppLayout>
+            <Suspense fallback={<PageFallback />}>
+              <Routes>
+                <Route path="/dashboard" element={<HomePage />} />
+                <Route path="/ideas" element={<IdeasPage />} />
+                <Route path="/ideas/:id" element={<IdeaDetailPage />} />
+                <Route path="/projects" element={<ProjectsPage />} />
+                <Route path="/projects/:id" element={<ProjectDetailPage />} />
+                <Route path="/experiences" element={<ExperiencesPage />} />
+                <Route path="/experiences/:id" element={<ExperienceDetailPage />} />
+                <Route path="/discussions" element={<DiscussionsPage />} />
+                <Route path="/discussions/:id" element={<DiscussionDetailPage />} />
+                <Route path="/clubs" element={<ClubsPage />} />
+                <Route path="/clubs/:id" element={<ClubDetailPage />} />
+                <Route path="/saved" element={<SavedPage />} />
+                <Route path="/profile" element={<ProfilePage />} />
+                <Route path="/create" element={<CreatePostPage />} />
+                <Route path="*" element={<Navigate to="/dashboard" replace />} />
+              </Routes>
+            </Suspense>
+          </AppLayout>
+        }
+      />
+    </Routes>
   )
 }
 

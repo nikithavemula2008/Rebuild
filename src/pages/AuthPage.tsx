@@ -14,7 +14,6 @@ import {
   LogOut,
   Mail,
   MapPin,
-  Menu,
   MessageSquare,
   Phone,
   Send,
@@ -22,15 +21,14 @@ import {
   Sparkles,
   UserPlus,
   Users,
-  X,
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { LandingFooter, LandingHeader } from '@/components/landing/LandingShell'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input, Select, Textarea } from '@/components/ui/input'
 import { useCampus } from '@/context/CampusContext'
-import { BrandLogo } from '@/components/shared/BrandLogo'
 
 const DEPARTMENTS = [
   'Computer Science & Engineering',
@@ -55,7 +53,7 @@ const HIGHLIGHTS = [
     title: 'Project Collaboration',
     desc: 'Find teammates across departments by tech stack, timeline, and open roles.',
     icon: FolderKanban,
-    color: 'bg-emerald-50 text-[#059669]',
+    color: 'bg-emerald-500/15 text-emerald-300',
   },
   {
     title: 'Event Experiences',
@@ -67,7 +65,7 @@ const HIGHLIGHTS = [
     title: 'Clubs & Discussions',
     desc: 'Explore active campus chapters, RSVP to upcoming sessions, and ask questions.',
     icon: MessageSquare,
-    color: 'bg-emerald-50 text-[#059669]',
+    color: 'bg-emerald-500/15 text-emerald-300',
   },
 ]
 
@@ -143,13 +141,6 @@ const CONTACT_ITEMS = [
   },
 ]
 
-const NAV_LINKS = [
-  { label: 'About', href: '#about' },
-  { label: 'Features', href: '#features' },
-  { label: 'How It Works', href: '#how-it-works' },
-  { label: 'Contact', href: '#contact' },
-]
-
 export function AuthPage() {
   const {
     users,
@@ -187,7 +178,6 @@ export function AuthPage() {
   const [academicYear, setAcademicYear] = useState('2nd Year')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   // Contact form state
   const [contactName, setContactName] = useState('')
@@ -199,7 +189,6 @@ export function AuthPage() {
   const scrollToLogin = (targetMode: 'login' | 'register' = 'login') => {
     setMode(targetMode)
     setError(null)
-    setMobileMenuOpen(false)
     document.getElementById('login-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     window.setTimeout(() => emailInputRef.current?.focus(), 350)
   }
@@ -258,143 +247,57 @@ export function AuthPage() {
   ]
 
   return (
-    <div className="min-h-screen bg-[#100D0E] text-[#FFF8EC]">
-      {/* Sticky Top Header */}
-      <header className="sticky top-0 z-30 border-b border-[rgba(255,213,79,0.18)] bg-[#100D0E]/90 backdrop-blur-xs">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <a href="#top" className="flex items-center gap-2.5">
-            <BrandLogo className="h-9 w-9 shadow-xs" />
-            <div>
-              <span className="block text-base font-bold tracking-tight text-[#FFF8EC]">
-                REBUILT
-              </span>
-              <span className="hidden text-[11px] font-medium text-[#958B83] sm:block">
-                Reimagine. Reconnect. Rebuild.
-              </span>
+    <div className="min-h-screen overflow-x-hidden bg-[#100D0E] text-[#FFF8EC]">
+      <LandingHeader
+        rightActions={
+          currentUser ? (
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => void logout()}>
+                <LogOut className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </Button>
+              <Button asChild size="sm">
+                <Link to="/dashboard">
+                  Go to Dashboard
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </Button>
             </div>
-          </a>
-
-          <nav className="hidden items-center gap-6 md:flex" aria-label="Landing navigation">
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="text-sm font-medium text-[#C8C0B8] transition-colors hover:text-[#FFD54F]"
-              >
-                {link.label}
-              </a>
-            ))}
-          </nav>
-
-          <div className="hidden items-center gap-2.5 md:flex">
-            {currentUser ? (
-              <>
-                <Button variant="outline" size="sm" onClick={() => void logout()}>
-                  <LogOut className="h-3.5 w-3.5" />
-                  Sign Out
-                </Button>
-                <Button asChild size="sm">
-                  <Link to="/">
-                    Go to Dashboard
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Link>
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button variant="ghost" size="sm" onClick={() => scrollToLogin('register')}>
-                  Register
-                </Button>
-                <Button size="sm" onClick={() => scrollToLogin('login')}>
-                  <LogIn className="h-3.5 w-3.5" />
-                  Sign In
-                </Button>
-              </>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="rounded-lg border border-[rgba(255,213,79,0.18)] p-2 text-[#E7E0D6] hover:bg-[#190B12] md:hidden"
-            aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
-          >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
-        </div>
-
-        {/* Mobile Nav Dropdown */}
-        {mobileMenuOpen && (
-          <div className="border-t border-[rgba(255,213,79,0.18)] bg-[#211719] px-4 py-4 md:hidden">
-            <div className="flex flex-col space-y-2">
-              {NAV_LINKS.map((link) => (
-                <a
-                  key={link.href}
-                  href={link.href}
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="rounded-lg px-3 py-2 text-sm font-medium text-[#E7E0D6] hover:bg-[#190B12] hover:text-[#FFD54F]"
-                >
-                  {link.label}
-                </a>
-              ))}
-              <div className="flex gap-2 pt-2">
-                {currentUser ? (
-                  <>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="flex-1"
-                      onClick={() => {
-                        setMobileMenuOpen(false)
-                        void logout()
-                      }}
-                    >
-                      Sign Out
-                    </Button>
-                    <Button asChild size="sm" className="flex-1">
-                      <Link to="/" onClick={() => setMobileMenuOpen(false)}>
-                        Dashboard
-                      </Link>
-                    </Button>
-                  </>
-                ) : (
-                  <>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="flex-1"
-                      onClick={() => scrollToLogin('register')}
-                    >
-                      Register
-                    </Button>
-                    <Button size="sm" className="flex-1" onClick={() => scrollToLogin('login')}>
-                      Sign In
-                    </Button>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
-      </header>
+          ) : undefined
+        }
+      />
 
       {/* Hero + Login Section */}
-      <section id="top" className="border-b border-[rgba(255,213,79,0.18)] bg-gradient-to-b from-white to-[#F8FAFC]">
-        <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+      <section id="top" className="relative overflow-hidden border-b border-[rgba(255,213,79,0.18)] bg-[#100D0E]">
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 85% 85% at 72% 40%, rgba(46,18,28,0.6) 0%, rgba(28,13,19,0.8) 38%, #100D0E 80%)',
+          }}
+        />
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(circle at 72% 42%, rgba(255,213,79,0.16) 0%, rgba(255,181,46,0.06) 24%, transparent 52%)',
+          }}
+        />
+        <div className="relative z-10 mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
           <div className="grid items-start gap-10 lg:grid-cols-12">
             {/* Left Welcome & Campus Snapshot */}
             <div className="space-y-6 lg:col-span-7 lg:pt-4">
-              <div className="inline-flex items-center gap-2 rounded-full border border-[#FFD54F]/30 bg-[#FFD54F]/12/80 px-3 py-1 text-xs font-semibold text-[#FFD54F]">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#FFD54F]/35 bg-[#FFD54F]/8 px-3.5 py-1.5 text-[13px] font-medium text-[#FFE082]">
                 <Sparkles className="h-3.5 w-3.5" />
                 Student Innovation & Campus Collaboration Portal
               </div>
 
               <div className="space-y-4">
-                <h1 className="text-3xl font-bold tracking-tight text-[#FFF8EC] sm:text-4xl lg:text-[42px] lg:leading-[1.15]">
+                <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight text-[#FFF8EC] sm:text-5xl lg:text-[52px]">
                   Ideas. Collaboration. Experiences.{' '}
                   <span className="text-[#FFD54F]">One Campus.</span>
                 </h1>
-                <p className="max-w-2xl text-base leading-relaxed text-[#C8C0B8]">
+                <p className="max-w-2xl text-base leading-relaxed text-[#E7E0D6] sm:text-lg">
                   REBUILT is your centralized campus hub where students pitch improvement
                   ideas, recruit cross-department teammates for projects, share honest hackathon &
                   event playbooks, and connect with campus clubs.
@@ -403,25 +306,30 @@ export function AuthPage() {
 
               <div className="flex flex-wrap items-center gap-3">
                 {currentUser ? (
-                  <Button asChild size="lg">
-                    <Link to="/">
+                  <Button asChild size="lg" className="rounded-xl">
+                    <Link to="/dashboard">
                       Continue as {currentUser.fullName.split(' ')[0]}
                       <ArrowRight className="h-4 w-4" />
                     </Link>
                   </Button>
                 ) : (
-                  <Button size="lg" onClick={() => scrollToLogin('login')}>
+                  <Button size="lg" className="rounded-xl" onClick={() => scrollToLogin('login')}>
                     <LogIn className="h-4 w-4" />
                     Sign In to REBUILT
                   </Button>
                 )}
-                <Button asChild variant="outline" size="lg">
+                <Button asChild variant="outline" size="lg" className="rounded-xl">
                   <a href="#about">
-                    <Compass className="h-4 w-4" />
+                    <Compass className="h-4 w-4 text-[#FFD54F]" />
                     About the Platform
                   </a>
                 </Button>
-                <Button asChild variant="ghost" size="lg">
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="lg"
+                  className="rounded-xl text-[#E7E0D6] hover:text-[#FFE082]"
+                >
                   <a href="#contact">Contact Support</a>
                 </Button>
               </div>
@@ -431,10 +339,10 @@ export function AuthPage() {
                 {campusStats.map((stat) => (
                   <div
                     key={stat.label}
-                    className="rounded-xl border border-[rgba(255,213,79,0.18)] bg-[#211719] p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]"
+                    className="rounded-xl border border-[rgba(255,213,79,0.18)] bg-[#211719] p-3.5"
                   >
                     <p className="text-2xl font-bold text-[#FFF8EC]">{stat.value}</p>
-                    <p className="mt-0.5 text-xs font-medium text-[#958B83]">{stat.label}</p>
+                    <p className="mt-0.5 text-xs font-medium text-[#C8C0B8]">{stat.label}</p>
                   </div>
                 ))}
               </div>
@@ -445,7 +353,7 @@ export function AuthPage() {
               <Card className="mx-auto max-w-md border-[rgba(255,213,79,0.18)] shadow-sm">
                 <CardContent className="p-6 sm:p-7">
                   {currentUser && (
-                    <div className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+                    <div className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-emerald-400/30 bg-emerald-950/40 p-3">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <Avatar
                           name={currentUser.fullName}
@@ -453,16 +361,16 @@ export function AuthPage() {
                           size="sm"
                         />
                         <div className="min-w-0">
-                          <p className="truncate text-xs font-semibold text-emerald-950">
+                          <p className="truncate text-xs font-semibold text-emerald-200">
                             Signed in as {currentUser.fullName}
                           </p>
-                          <p className="truncate text-[11px] text-emerald-700">
+                          <p className="truncate text-[11px] text-emerald-300/90">
                             {currentUser.email}
                           </p>
                         </div>
                       </div>
                       <Button asChild size="sm" variant="secondary" className="shrink-0 text-xs">
-                        <Link to="/">Open App</Link>
+                        <Link to="/dashboard">Open App</Link>
                       </Button>
                     </div>
                   )}
@@ -604,7 +512,7 @@ export function AuthPage() {
                     </div>
 
                     {error && (
-                      <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                      <p className="rounded-lg border border-red-400/30 bg-red-950/50 px-3 py-2 text-xs text-red-200">
                         {error}
                       </p>
                     )}
@@ -639,7 +547,7 @@ export function AuthPage() {
                             key={user.id}
                             type="button"
                             onClick={() => handleDemoLogin(user.id)}
-                            className="flex items-center gap-2.5 rounded-lg border border-[rgba(255,213,79,0.18)] bg-[#190B12]/80 p-2 text-left transition-colors hover:border-[#4F46E5] hover:bg-[#FFD54F]/10"
+                            className="flex items-center gap-2.5 rounded-lg border border-[rgba(255,213,79,0.18)] bg-[#190B12]/80 p-2 text-left transition-colors hover:border-[#FFD54F]/50 hover:bg-[#FFD54F]/10"
                           >
                             <Avatar name={user.fullName} src={user.avatarUrl} size="sm" />
                             <div className="min-w-0">
@@ -742,7 +650,7 @@ export function AuthPage() {
             <div className="mt-6 grid gap-6 md:grid-cols-3">
               {HOW_IT_WORKS.map((item) => (
                 <div key={item.step} className="flex gap-3.5">
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FFD54F] text-xs font-bold text-white">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FFD54F] text-xs font-bold text-[#100D0E]">
                     {item.step}
                   </span>
                   <div>
@@ -816,11 +724,11 @@ export function AuthPage() {
                 </p>
 
                 {contactSent && (
-                  <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-800">
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#059669]" />
+                  <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-emerald-400/30 bg-emerald-950/40 p-3.5 text-xs text-emerald-200">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
                     <div>
                       <p className="font-semibold">Your message has been sent!</p>
-                      <p className="mt-0.5 text-emerald-700">
+                      <p className="mt-0.5 text-emerald-300/90">
                         Our REBUILT student team will review it and follow up via email.
                       </p>
                     </div>
@@ -911,35 +819,7 @@ export function AuthPage() {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t border-[rgba(255,213,79,0.18)] bg-[#211719]">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-4 px-4 py-8 text-xs text-[#958B83] sm:flex-row sm:items-center sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2">
-            <BrandLogo className="h-7 w-7 rounded-lg" />
-            <div>
-              <span className="font-semibold text-[#FFF8EC]">REBUILT</span>
-              <span className="ml-2 text-[#958B83]">
-                Reimagine. Reconnect. Rebuild.
-              </span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-5">
-            {NAV_LINKS.map((link) => (
-              <a key={link.href} href={link.href} className="hover:text-[#FFD54F]">
-                {link.label}
-              </a>
-            ))}
-            <button
-              type="button"
-              onClick={() => scrollToLogin('login')}
-              className="font-medium text-[#FFD54F] hover:underline"
-            >
-              Student Login
-            </button>
-          </div>
-        </div>
-      </footer>
+      <LandingFooter />
     </div>
   )
 }
