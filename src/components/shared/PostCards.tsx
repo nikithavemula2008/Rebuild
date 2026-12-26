@@ -187,12 +187,12 @@ export function ExperienceCard({ experience }: { experience: EventExperience }) 
           </Link>
         </div>
 
-        <div className="rounded-lg border border-emerald-100 bg-emerald-50/50 p-3">
-          <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#059669]">
+        <div className="rounded-xl border border-[#246B5A] bg-[#15352F] p-3.5 shadow-[inset_0_1px_0_rgba(94,224,176,0.12),0_4px_12px_rgba(0,0,0,0.22)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#318C77] hover:bg-[#194039]">
+          <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5EE0B0]">
             <Sparkles className="h-3.5 w-3.5" />
             Key Learning
           </p>
-          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#E7E0D6]">
+          <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#C5D8D0]">
             {experience.whatLearned}
           </p>
         </div>
