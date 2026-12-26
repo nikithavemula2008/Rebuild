@@ -96,6 +96,7 @@ export interface UserProfile {
   interests: string[]
   clubIds: string[]
   role: 'student' | 'club_lead' | 'admin'
+  isBlocked?: boolean
   joinedAt: string
 }
 
@@ -110,6 +111,7 @@ export interface Idea {
   status: IdeaStatus
   expectedImpact?: string
   upvoterIds: string[]
+  isHidden?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -148,6 +150,7 @@ export interface Project {
   repoUrl?: string
   members: ProjectMember[]
   upvoterIds: string[]
+  isHidden?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -177,6 +180,7 @@ export interface EventExperience {
   attachments: ExperienceAttachment[]
   tags: string[]
   upvoterIds: string[]
+  isHidden?: boolean
   createdAt: string
 }
 
@@ -190,6 +194,7 @@ export interface Discussion {
   tags: string[]
   isResolved: boolean
   upvoterIds: string[]
+  isHidden?: boolean
   createdAt: string
   updatedAt: string
 }
@@ -202,6 +207,7 @@ export interface Comment {
   parentId?: string
   body: string
   upvoterIds: string[]
+  isHidden?: boolean
   createdAt: string
 }
 
@@ -288,6 +294,28 @@ export interface ClubApplication {
   membershipConfirmed: boolean
   membershipDeclined?: boolean
   adminRemarks?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ReportItem {
+  id: string
+  reporterId: string
+  targetType: PostType | 'comment'
+  targetId: string
+  reason: string
+  status: 'Pending' | 'Dismissed' | 'Removed'
+  reviewedBy?: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AnnouncementItem {
+  id: string
+  authorId: string
+  title: string
+  body: string
+  isActive: boolean
   createdAt: string
   updatedAt: string
 }

@@ -11,6 +11,7 @@ import {
   MessageSquare,
   Plus,
   Search,
+  Sparkles,
   Tag,
   TrendingUp,
 } from 'lucide-react'
@@ -37,6 +38,7 @@ export function HomePage() {
     discussions,
     events,
     comments,
+    announcements,
     getUserById,
     getClubById,
     toggleEventRsvp,
@@ -196,8 +198,30 @@ export function HomePage() {
     },
   ]
 
+  const activeAnnouncements = useMemo(
+    () => announcements.filter((a) => a.isActive),
+    [announcements],
+  )
+
   return (
     <div className="space-y-6">
+      {activeAnnouncements.length > 0 && (
+        <section className="space-y-2.5" aria-label="Campus announcements">
+          {activeAnnouncements.map((ann) => (
+            <div
+              key={ann.id}
+              className="flex items-start gap-3 rounded-xl border border-[#FFD54F]/30 bg-[#211713] px-4 py-3 text-sm"
+            >
+              <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[#FFD54F]" />
+              <div className="min-w-0">
+                <p className="font-semibold text-[#FFF8EC]">{ann.title}</p>
+                <p className="mt-0.5 text-xs text-[#C8C0B8]">{ann.body}</p>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
       {/* Welcome Banner */}
       <section className="rounded-2xl border border-[rgba(255,213,79,0.18)] bg-[#211719] p-6 shadow-[0_1px_2px_rgba(15,23,42,0.04)]">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">

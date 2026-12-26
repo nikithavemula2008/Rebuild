@@ -13,6 +13,9 @@ export default defineConfig(({ mode }) => ({
       '@': path.resolve(import.meta.dirname, './src'),
     },
   },
+  server: {
+    allowedHosts: true,
+  },
   test: {
     environment: 'node',
   },

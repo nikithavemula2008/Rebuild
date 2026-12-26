@@ -20,6 +20,7 @@ const AboutFaqPage = lazy(() =>
   import('@/pages/about/AboutFaqPage').then((m) => ({ default: m.AboutFaqPage })),
 )
 const DiscoverPage = lazy(() => import('@/pages/DiscoverPage').then((m) => ({ default: m.DiscoverPage })))
+const AdminPage = lazy(() => import('@/pages/AdminPage').then((m) => ({ default: m.AdminPage })))
 const AuthPage = lazy(() => import('@/pages/AuthPage').then((m) => ({ default: m.AuthPage })))
 const HomePage = lazy(() => import('@/pages/HomePage').then((m) => ({ default: m.HomePage })))
 const IdeasPage = lazy(() => import('@/pages/IdeasPage').then((m) => ({ default: m.IdeasPage })))
@@ -72,6 +73,7 @@ function AppRoutes() {
       </Route>
       <Route path="/discover" element={<Standalone><DiscoverPage /></Standalone>} />
       <Route path="/login" element={<Standalone><AuthPage /></Standalone>} />
+      <Route path="/admin/*" element={<Standalone><AdminPage /></Standalone>} />
       <Route
         path="*"
         element={

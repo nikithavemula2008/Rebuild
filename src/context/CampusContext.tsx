@@ -17,6 +17,7 @@ import { loadRemoteData, pushChanges } from '@/lib/api/remote'
 import { notificationFromRow, type NotificationRow } from '@/lib/api/mappers'
 import { emptyCampusData, type CampusData } from '@/lib/api/types'
 import type {
+  AnnouncementItem,
   Bookmark,
   CampusEvent,
   Club,
@@ -37,6 +38,7 @@ import type {
   ProjectDomain,
   ProjectJoinRequest,
   RecruitmentStatus,
+  ReportItem,
   UserProfile,
 } from '@/types/campus'
 
@@ -44,6 +46,8 @@ const STORAGE_KEY = 'campusconnect_state_v2'
 
 interface StoredState extends CampusData {
   currentUserId: string | null
+  reports: ReportItem[]
+  announcements: AnnouncementItem[]
 }
 
 export interface ToastMessage {
@@ -55,7 +59,9 @@ export interface ToastMessage {
 
 function getDefaultState(): StoredState {
   // Connected mode: data comes from Supabase, never from the bundled demo set.
-  if (isSupabaseConfigured) return { ...emptyCampusData(), currentUserId: null }
+  if (isSupabaseConfigured) {
+    return { ...emptyCampusData(), currentUserId: null, reports: [], announcements: [] }
+  }
   return {
     users: INITIAL_USERS,
     currentUserId: null,
@@ -70,6 +76,18 @@ function getDefaultState(): StoredState {
     events: INITIAL_EVENTS,
     clubApplications: [],
     notifications: INITIAL_NOTIFICATIONS,
+    reports: [],
+    announcements: [
+      {
+        id: 'ann-welcome',
+        authorId: 'user-1',
+        title: 'Spring Semester Club Recruitment Open',
+        body: 'Explore technical and cultural chapters in Clubs & Chapters and submit your membership applications online.',
+        isActive: true,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ],
   }
 }
 
@@ -94,6 +112,8 @@ function loadInitialState(): StoredState {
       events: parsed.events ?? def.events,
       clubApplications: parsed.clubApplications ?? def.clubApplications,
       notifications: parsed.notifications ?? def.notifications,
+      reports: parsed.reports ?? def.reports,
+      announcements: parsed.announcements ?? def.announcements,
     }
   } catch {
     return getDefaultState()
@@ -180,6 +200,9 @@ interface CampusContextValue {
   events: CampusEvent[]
   clubApplications: ClubApplication[]
   notifications: NotificationItem[]
+  reports: ReportItem[]
+  announcements: AnnouncementItem[]
+  isAdmin: boolean
   toasts: ToastMessage[]
   isSupabaseReady: boolean
   globalSearch: string
@@ -195,6 +218,7 @@ interface CampusContextValue {
   // Auth & Profile
   loginDemoUser: (userId: string) => void
   loginWithEmail: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>
+  loginAsAdmin: (email: string, password: string) => Promise<{ ok: boolean; error?: string }>
   registerAccount: (input: {
     fullName: string
     email: string
@@ -264,6 +288,31 @@ interface CampusContextValue {
   markNotificationRead: (notificationId: string) => void
   markAllNotificationsRead: () => void
   resetDemoData: () => void
+
+  // Admin & Moderation
+  toggleUserBlocked: (userId: string) => Promise<void>
+  toggleContentHidden: (targetType: PostType | 'comment', targetId: string) => Promise<void>
+  createClub: (input: {
+    name: string
+    tagline: string
+    category: Club['category']
+    domain: string
+    description: string
+    logoCode: string
+    accentColor: string
+    meetingSchedule: string
+    contactEmail: string
+  }) => Promise<void>
+  updateClub: (
+    clubId: string,
+    updates: Partial<Pick<Club, 'name' | 'tagline' | 'category' | 'domain' | 'description' | 'meetingSchedule' | 'contactEmail'>>,
+  ) => Promise<void>
+  deleteClub: (clubId: string) => Promise<void>
+  reportContent: (targetType: PostType | 'comment', targetId: string, reason: string) => Promise<void>
+  resolveReport: (reportId: string, decision: 'Dismissed' | 'Removed') => Promise<void>
+  createAnnouncement: (title: string, body: string) => Promise<void>
+  toggleAnnouncementActive: (id: string) => Promise<void>
+  deleteAnnouncement: (id: string) => Promise<void>
 }
 
 const CampusContext = createContext<CampusContextValue | null>(null)
@@ -319,8 +368,34 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
           supabase,
           authUser ? { id: authUser.id, email: authUser.email ?? '' } : null,
         )
+        const [{ data: repRows }, { data: annRows }] = await Promise.all([
+          supabase.from('reports').select('*').order('created_at', { ascending: false }),
+          supabase.from('announcements').select('*').order('created_at', { ascending: false }),
+        ])
+        const reports: ReportItem[] = (repRows ?? []).map((r: Record<string, unknown>) => ({
+          id: String(r.id),
+          reporterId: String(r.reporter_id),
+          targetType: r.target_type as ReportItem['targetType'],
+          targetId: String(r.target_id),
+          reason: String(r.reason),
+          status: r.status as ReportItem['status'],
+          reviewedBy: r.reviewed_by ? String(r.reviewed_by) : undefined,
+          createdAt: String(r.created_at),
+          updatedAt: String(r.updated_at),
+        }))
+        const announcements: AnnouncementItem[] = (annRows ?? []).map((a: Record<string, unknown>) => ({
+          id: String(a.id),
+          authorId: a.author_id ? String(a.author_id) : '',
+          title: String(a.title),
+          body: String(a.body),
+          isActive: Boolean(a.is_active),
+          createdAt: String(a.created_at),
+          updatedAt: String(a.updated_at),
+        }))
         const next: StoredState = {
           ...remote,
+          reports,
+          announcements,
           currentUserId: authUser && remote.users.some((u) => u.id === authUser.id) ? authUser.id : null,
         }
         baselineRef.current = next
@@ -400,7 +475,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
   const getCommentsFor = useCallback(
     (targetType: PostType, targetId: string) =>
       state.comments
-        .filter((c) => c.targetType === targetType && c.targetId === targetId)
+        .filter((c) => !c.isHidden && c.targetType === targetType && c.targetId === targetId)
         .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
     [state.comments],
   )
@@ -422,6 +497,15 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     }
     return true
   }, [currentUser, showToast])
+
+  const requireNotBlocked = useCallback(() => {
+    if (!requireAuth() || !currentUser) return false
+    if (currentUser.isBlocked) {
+      showToast('Account blocked', 'Your account is currently blocked from posting or commenting.', 'error')
+      return false
+    }
+    return true
+  }, [currentUser, requireAuth, showToast])
 
   const pushNotification = useCallback(
     (
@@ -524,6 +608,45 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     [state.users, showToast],
   )
 
+  const loginAsAdmin = useCallback(
+    async (email: string, password: string) => {
+      const normalized = email.trim().toLowerCase()
+      if (!normalized || !password.trim()) {
+        return { ok: false, error: 'Please enter both admin email and password.' }
+      }
+      if (supabase) {
+        const { data, error } = await supabase.auth.signInWithPassword({ email: normalized, password })
+        if (error) return { ok: false, error: error.message }
+        const uid = data.user?.id
+        if (!uid) {
+          await supabase.auth.signOut()
+          return { ok: false, error: "You don't have admin access" }
+        }
+        const { data: profile, error: profError } = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', uid)
+          .single()
+        if (profError || profile?.role !== 'admin') {
+          await supabase.auth.signOut()
+          return { ok: false, error: "You don't have admin access" }
+        }
+        showToast('Signed in as Admin', undefined, 'success')
+        return { ok: true }
+      }
+
+      const existing = state.users.find((u) => u.email.toLowerCase() === normalized)
+      if (!existing || existing.role !== 'admin') {
+        setState((prev) => ({ ...prev, currentUserId: null }))
+        return { ok: false, error: "You don't have admin access" }
+      }
+      setState((prev) => ({ ...prev, currentUserId: existing.id }))
+      showToast('Signed in as Admin', existing.fullName, 'success')
+      return { ok: true }
+    },
+    [state.users, showToast],
+  )
+
   const registerAccount = useCallback(
     async (input: {
       fullName: string
@@ -612,7 +735,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
 
   const createIdea = useCallback(
     (input: CreateIdeaInput): Idea | null => {
-      if (!requireAuth() || !currentUser) return null
+      if (!requireNotBlocked() || !currentUser) return null
       const now = new Date().toISOString()
       const idea: Idea = {
         id: generateId('idea'),
@@ -698,7 +821,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
 
   const createProject = useCallback(
     (input: CreateProjectInput): Project | null => {
-      if (!requireAuth() || !currentUser) return null
+      if (!requireNotBlocked() || !currentUser) return null
       const now = new Date().toISOString()
       const project: Project = {
         id: generateId('proj'),
@@ -888,7 +1011,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
 
   const createExperience = useCallback(
     (input: CreateExperienceInput): EventExperience | null => {
-      if (!requireAuth() || !currentUser) return null
+      if (!requireNotBlocked() || !currentUser) return null
       const exp: EventExperience = {
         id: generateId('exp'),
         authorId: currentUser.id,
@@ -960,7 +1083,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
 
   const createDiscussion = useCallback(
     (input: CreateDiscussionInput): Discussion | null => {
-      if (!requireAuth() || !currentUser) return null
+      if (!requireNotBlocked() || !currentUser) return null
       const now = new Date().toISOString()
       const disc: Discussion = {
         id: generateId('disc'),
@@ -1035,7 +1158,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
 
   const addComment = useCallback(
     (targetType: PostType, targetId: string, body: string, parentId?: string) => {
-      if (!requireAuth() || !currentUser) return
+      if (!requireNotBlocked() || !currentUser) return
       if (!body.trim()) return
       const newComment: Comment = {
         id: generateId('comm'),
@@ -1588,6 +1711,343 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     showToast('Demo data restored', 'All sample posts and profiles are reset.', 'success')
   }, [showToast])
 
+  const isAdmin = currentUser?.role === 'admin'
+
+  const toggleUserBlocked = useCallback(
+    async (userId: string) => {
+      if (!isAdmin || !currentUser || userId === currentUser.id) return
+      const target = state.users.find((u) => u.id === userId)
+      if (!target) return
+      const nextBlocked = !target.isBlocked
+      if (supabase) {
+        const { error } = await supabase
+          .from('profiles')
+          .update({ is_blocked: nextBlocked })
+          .eq('id', userId)
+        if (error) {
+          showToast('Failed to update user', error.message, 'error')
+          return
+        }
+      }
+      setState((prev) => ({
+        ...prev,
+        users: prev.users.map((u) => (u.id === userId ? { ...u, isBlocked: nextBlocked } : u)),
+      }))
+      showToast(
+        nextBlocked ? 'User blocked' : 'User unblocked',
+        `${target.fullName} ${nextBlocked ? 'can no longer post or comment.' : 'can post again.'}`,
+        'success',
+      )
+    },
+    [isAdmin, currentUser, state.users, showToast],
+  )
+
+  const toggleContentHidden = useCallback(
+    async (targetType: PostType | 'comment', targetId: string) => {
+      if (!isAdmin) return
+      const tableMap: Record<PostType | 'comment', string> = {
+        idea: 'ideas',
+        project: 'projects',
+        experience: 'event_experiences',
+        discussion: 'discussions',
+        comment: 'comments',
+      }
+      const currentHidden =
+        targetType === 'idea'
+          ? state.ideas.find((x) => x.id === targetId)?.isHidden
+          : targetType === 'project'
+            ? state.projects.find((x) => x.id === targetId)?.isHidden
+            : targetType === 'experience'
+              ? state.experiences.find((x) => x.id === targetId)?.isHidden
+              : targetType === 'discussion'
+                ? state.discussions.find((x) => x.id === targetId)?.isHidden
+                : state.comments.find((x) => x.id === targetId)?.isHidden
+
+      const nextHidden = !currentHidden
+      if (supabase) {
+        const { error } = await supabase
+          .from(tableMap[targetType])
+          .update({ is_hidden: nextHidden })
+          .eq('id', targetId)
+        if (error) {
+          showToast('Moderation update failed', error.message, 'error')
+          return
+        }
+      }
+      setState((prev) => ({
+        ...prev,
+        ideas: targetType === 'idea' ? prev.ideas.map((x) => (x.id === targetId ? { ...x, isHidden: nextHidden } : x)) : prev.ideas,
+        projects: targetType === 'project' ? prev.projects.map((x) => (x.id === targetId ? { ...x, isHidden: nextHidden } : x)) : prev.projects,
+        experiences: targetType === 'experience' ? prev.experiences.map((x) => (x.id === targetId ? { ...x, isHidden: nextHidden } : x)) : prev.experiences,
+        discussions: targetType === 'discussion' ? prev.discussions.map((x) => (x.id === targetId ? { ...x, isHidden: nextHidden } : x)) : prev.discussions,
+        comments: targetType === 'comment' ? prev.comments.map((x) => (x.id === targetId ? { ...x, isHidden: nextHidden } : x)) : prev.comments,
+      }))
+      showToast(nextHidden ? 'Content hidden' : 'Content restored', undefined, 'success')
+    },
+    [isAdmin, state.ideas, state.projects, state.experiences, state.discussions, state.comments, showToast],
+  )
+
+  const createClub = useCallback(
+    async (input: {
+      name: string
+      tagline: string
+      category: Club['category']
+      domain: string
+      description: string
+      logoCode: string
+      accentColor: string
+      meetingSchedule: string
+      contactEmail: string
+    }) => {
+      if (!isAdmin || !currentUser) return
+      const slug = input.name
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+      const newClub: Club = {
+        id: generateId('club'),
+        slug: `${slug || 'club'}-${Date.now().toString(36)}`,
+        name: input.name.trim(),
+        tagline: input.tagline.trim(),
+        category: input.category,
+        domain: input.domain.trim(),
+        description: input.description.trim(),
+        logoCode: input.logoCode.trim().toUpperCase().slice(0, 3) || 'CL',
+        accentColor: input.accentColor || '#FFD54F',
+        foundedYear: new Date().getFullYear(),
+        meetingSchedule: input.meetingSchedule.trim(),
+        contactEmail: input.contactEmail.trim(),
+        coreTeam: [{ userId: currentUser.id, role: 'Admin Lead' }],
+        memberIds: [currentUser.id],
+        activities: [],
+      }
+      if (supabase) {
+        const { error } = await supabase.from('clubs').insert({
+          id: newClub.id,
+          slug: newClub.slug,
+          name: newClub.name,
+          tagline: newClub.tagline,
+          category: newClub.category,
+          domain: newClub.domain,
+          description: newClub.description,
+          logo_code: newClub.logoCode,
+          accent_color: newClub.accentColor,
+          founded_year: newClub.foundedYear,
+          meeting_schedule: newClub.meetingSchedule,
+          contact_email: newClub.contactEmail,
+          created_by: currentUser.id,
+        })
+        if (error) {
+          showToast('Could not create club', error.message, 'error')
+          return
+        }
+      }
+      setState((prev) => ({ ...prev, clubs: [newClub, ...prev.clubs] }))
+      showToast('Club created', newClub.name, 'success')
+    },
+    [isAdmin, currentUser, showToast],
+  )
+
+  const updateClub = useCallback(
+    async (
+      clubId: string,
+      updates: Partial<
+        Pick<Club, 'name' | 'tagline' | 'category' | 'domain' | 'description' | 'meetingSchedule' | 'contactEmail'>
+      >,
+    ) => {
+      if (!isAdmin) return
+      if (supabase) {
+        const { error } = await supabase
+          .from('clubs')
+          .update({
+            ...(updates.name !== undefined ? { name: updates.name } : {}),
+            ...(updates.tagline !== undefined ? { tagline: updates.tagline } : {}),
+            ...(updates.category !== undefined ? { category: updates.category } : {}),
+            ...(updates.domain !== undefined ? { domain: updates.domain } : {}),
+            ...(updates.description !== undefined ? { description: updates.description } : {}),
+            ...(updates.meetingSchedule !== undefined ? { meeting_schedule: updates.meetingSchedule } : {}),
+            ...(updates.contactEmail !== undefined ? { contact_email: updates.contactEmail } : {}),
+          })
+          .eq('id', clubId)
+        if (error) {
+          showToast('Could not update club', error.message, 'error')
+          return
+        }
+      }
+      setState((prev) => ({
+        ...prev,
+        clubs: prev.clubs.map((c) => (c.id === clubId ? { ...c, ...updates } : c)),
+      }))
+      showToast('Club updated', undefined, 'success')
+    },
+    [isAdmin, showToast],
+  )
+
+  const deleteClub = useCallback(
+    async (clubId: string) => {
+      if (!isAdmin) return
+      if (supabase) {
+        const { error } = await supabase.from('clubs').delete().eq('id', clubId)
+        if (error) {
+          showToast('Could not delete club', error.message, 'error')
+          return
+        }
+      }
+      setState((prev) => ({
+        ...prev,
+        clubs: prev.clubs.filter((c) => c.id !== clubId),
+      }))
+      showToast('Club removed', undefined, 'success')
+    },
+    [isAdmin, showToast],
+  )
+
+  const reportContent = useCallback(
+    async (targetType: PostType | 'comment', targetId: string, reason: string) => {
+      if (!requireNotBlocked() || !currentUser) return
+      const trimmed = reason.trim()
+      if (trimmed.length < 3) {
+        showToast('Please enter a reason', 'Provide at least 3 characters.', 'error')
+        return
+      }
+      const now = new Date().toISOString()
+      const report: ReportItem = {
+        id: generateId('rep'),
+        reporterId: currentUser.id,
+        targetType,
+        targetId,
+        reason: trimmed,
+        status: 'Pending',
+        createdAt: now,
+        updatedAt: now,
+      }
+      if (supabase) {
+        const { error } = await supabase.from('reports').insert({
+          id: report.id,
+          reporter_id: report.reporterId,
+          target_type: report.targetType,
+          target_id: report.targetId,
+          reason: report.reason,
+          status: report.status,
+        })
+        if (error) {
+          showToast('Report failed', error.message, 'error')
+          return
+        }
+      }
+      setState((prev) => ({ ...prev, reports: [report, ...prev.reports] }))
+      showToast('Report submitted', 'Our admin team will review this content.', 'success')
+    },
+    [currentUser, requireNotBlocked, showToast],
+  )
+
+  const resolveReport = useCallback(
+    async (reportId: string, decision: 'Dismissed' | 'Removed') => {
+      if (!isAdmin || !currentUser) return
+      const report = state.reports.find((r) => r.id === reportId)
+      if (!report) return
+      const now = new Date().toISOString()
+      if (supabase) {
+        const { error } = await supabase
+          .from('reports')
+          .update({ status: decision, reviewed_by: currentUser.id })
+          .eq('id', reportId)
+        if (error) {
+          showToast('Could not update report', error.message, 'error')
+          return
+        }
+      }
+      if (decision === 'Removed') {
+        await toggleContentHidden(report.targetType, report.targetId)
+      }
+      setState((prev) => ({
+        ...prev,
+        reports: prev.reports.map((r) =>
+          r.id === reportId ? { ...r, status: decision, reviewedBy: currentUser.id, updatedAt: now } : r,
+        ),
+      }))
+      showToast(`Report ${decision.toLowerCase()}`, undefined, 'success')
+    },
+    [isAdmin, currentUser, state.reports, toggleContentHidden, showToast],
+  )
+
+  const createAnnouncement = useCallback(
+    async (title: string, body: string) => {
+      if (!isAdmin || !currentUser) return
+      const now = new Date().toISOString()
+      const ann: AnnouncementItem = {
+        id: generateId('ann'),
+        authorId: currentUser.id,
+        title: title.trim(),
+        body: body.trim(),
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      }
+      if (supabase) {
+        const { error } = await supabase.from('announcements').insert({
+          id: ann.id,
+          author_id: ann.authorId,
+          title: ann.title,
+          body: ann.body,
+          is_active: ann.isActive,
+        })
+        if (error) {
+          showToast('Could not create announcement', error.message, 'error')
+          return
+        }
+      }
+      setState((prev) => ({ ...prev, announcements: [ann, ...prev.announcements] }))
+      showToast('Announcement published', ann.title, 'success')
+    },
+    [isAdmin, currentUser, showToast],
+  )
+
+  const toggleAnnouncementActive = useCallback(
+    async (id: string) => {
+      if (!isAdmin) return
+      const existing = state.announcements.find((a) => a.id === id)
+      if (!existing) return
+      const nextActive = !existing.isActive
+      if (supabase) {
+        const { error } = await supabase
+          .from('announcements')
+          .update({ is_active: nextActive })
+          .eq('id', id)
+        if (error) {
+          showToast('Could not update announcement', error.message, 'error')
+          return
+        }
+      }
+      setState((prev) => ({
+        ...prev,
+        announcements: prev.announcements.map((a) => (a.id === id ? { ...a, isActive: nextActive } : a)),
+      }))
+      showToast(nextActive ? 'Announcement activated' : 'Announcement hidden', undefined, 'success')
+    },
+    [isAdmin, state.announcements, showToast],
+  )
+
+  const deleteAnnouncement = useCallback(
+    async (id: string) => {
+      if (!isAdmin) return
+      if (supabase) {
+        const { error } = await supabase.from('announcements').delete().eq('id', id)
+        if (error) {
+          showToast('Could not delete announcement', error.message, 'error')
+          return
+        }
+      }
+      setState((prev) => ({
+        ...prev,
+        announcements: prev.announcements.filter((a) => a.id !== id),
+      }))
+      showToast('Announcement deleted', undefined, 'success')
+    },
+    [isAdmin, showToast],
+  )
+
   const value: CampusContextValue = {
     users: state.users,
     currentUser,
@@ -1602,6 +2062,9 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     events: state.events,
     clubApplications: state.clubApplications,
     notifications: state.notifications,
+    reports: state.reports,
+    announcements: state.announcements,
+    isAdmin,
     toasts,
     isSupabaseReady: isSupabaseConfigured,
     globalSearch,
@@ -1615,6 +2078,7 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     toggleBookmark,
     loginDemoUser,
     loginWithEmail,
+    loginAsAdmin,
     registerAccount,
     logout,
     updateProfile,
@@ -1651,6 +2115,16 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
     markNotificationRead,
     markAllNotificationsRead,
     resetDemoData,
+    toggleUserBlocked,
+    toggleContentHidden,
+    createClub,
+    updateClub,
+    deleteClub,
+    reportContent,
+    resolveReport,
+    createAnnouncement,
+    toggleAnnouncementActive,
+    deleteAnnouncement,
   }
 
   return <CampusContext.Provider value={value}>{children}</CampusContext.Provider>

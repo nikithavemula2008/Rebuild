@@ -152,6 +152,7 @@ export function AuthPage() {
     clubs,
     loginDemoUser,
     loginWithEmail,
+    loginAsAdmin,
     registerAccount,
     logout,
     showToast,
@@ -170,6 +171,7 @@ export function AuthPage() {
     }
   }, [location.hash])
 
+  const [loginType, setLoginType] = useState<'student' | 'admin'>('student')
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -199,6 +201,16 @@ export function AuthPage() {
     setError(null)
     setSubmitting(true)
     try {
+      if (loginType === 'admin') {
+        const result = await loginAsAdmin(email, password)
+        if (!result.ok) {
+          setError(result.error ?? "You don't have admin access")
+          return
+        }
+        navigate('/admin')
+        return
+      }
+
       const result =
         mode === 'login'
           ? await loginWithEmail(email, password)
@@ -381,42 +393,83 @@ export function AuthPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <h2 className="text-xl font-bold text-[#FFF8EC]">
-                        {mode === 'login' ? 'Student Sign In' : 'Create Student Account'}
+                        {loginType === 'admin'
+                          ? 'Admin Sign In'
+                          : mode === 'login'
+                            ? 'Student Sign In'
+                            : 'Create Student Account'}
                       </h2>
                       <p className="mt-0.5 text-xs text-[#958B83]">
-                        {isSupabaseReady
-                          ? 'Authenticated via Supabase'
-                          : 'Demo mode with localStorage persistence'}
+                        {loginType === 'admin'
+                          ? 'Restricted to authorized REBUILT administrators'
+                          : isSupabaseReady
+                            ? 'Authenticated via Supabase'
+                            : 'Demo mode with localStorage persistence'}
                       </p>
                     </div>
                   </div>
 
-                  <div className="mt-5 grid grid-cols-2 rounded-lg bg-[#2A1D1B] p-1 text-sm font-medium">
+                  {/* Student / Admin Toggle */}
+                  <div className="mt-4 grid grid-cols-2 rounded-lg border border-[rgba(255,213,79,0.18)] bg-[#140F11] p-1 text-xs font-semibold">
                     <button
                       type="button"
                       onClick={() => {
+                        setLoginType('student')
+                        setError(null)
+                      }}
+                      className={`rounded-md py-1.5 transition-colors ${
+                        loginType === 'student'
+                          ? 'bg-[#FFD54F] text-[#141008]'
+                          : 'text-[#C8C0B8] hover:text-[#FFF8EC]'
+                      }`}
+                    >
+                      Student Login
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLoginType('admin')
                         setMode('login')
                         setError(null)
                       }}
                       className={`rounded-md py-1.5 transition-colors ${
-                        mode === 'login' ? 'bg-[#211719] text-[#FFF8EC] shadow-xs' : 'text-[#C8C0B8]'
+                        loginType === 'admin'
+                          ? 'bg-[#FFD54F] text-[#141008]'
+                          : 'text-[#C8C0B8] hover:text-[#FFF8EC]'
                       }`}
                     >
-                      Sign In
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMode('register')
-                        setError(null)
-                      }}
-                      className={`rounded-md py-1.5 transition-colors ${
-                        mode === 'register' ? 'bg-[#211719] text-[#FFF8EC] shadow-xs' : 'text-[#C8C0B8]'
-                      }`}
-                    >
-                      Register
+                      Admin Login
                     </button>
                   </div>
+
+                  {loginType === 'student' && (
+                    <div className="mt-3 grid grid-cols-2 rounded-lg bg-[#2A1D1B] p-1 text-sm font-medium">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode('login')
+                          setError(null)
+                        }}
+                        className={`rounded-md py-1.5 transition-colors ${
+                          mode === 'login' ? 'bg-[#211719] text-[#FFF8EC] shadow-xs' : 'text-[#C8C0B8]'
+                        }`}
+                      >
+                        Sign In
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMode('register')
+                          setError(null)
+                        }}
+                        className={`rounded-md py-1.5 transition-colors ${
+                          mode === 'register' ? 'bg-[#211719] text-[#FFF8EC] shadow-xs' : 'text-[#C8C0B8]'
+                        }`}
+                      >
+                        Register
+                      </button>
+                    </div>
+                  )}
 
                   <form onSubmit={handleSubmit} className="mt-5 space-y-3.5">
                     {mode === 'register' && (
@@ -521,7 +574,12 @@ export function AuthPage() {
                     )}
 
                     <Button type="submit" className="w-full" size="lg" disabled={submitting}>
-                      {mode === 'login' ? (
+                      {loginType === 'admin' ? (
+                        <>
+                          <ShieldCheck className="h-4 w-4" />
+                          {submitting ? 'Verifying admin...' : 'Sign In as Admin'}
+                        </>
+                      ) : mode === 'login' ? (
                         <>
                           <LogIn className="h-4 w-4" />
                           {submitting ? 'Signing in...' : 'Sign In to REBUILT'}
@@ -535,7 +593,7 @@ export function AuthPage() {
                     </Button>
                   </form>
 
-                  {!isSupabaseReady && (
+                  {!isSupabaseReady && loginType === 'student' && (
                     <div className="mt-6 border-t border-[rgba(255,213,79,0.18)] pt-4">
                       <p className="text-xs font-semibold uppercase tracking-wider text-[#958B83]">
                         Instant Demo Student Login
