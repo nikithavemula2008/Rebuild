@@ -1,4 +1,5 @@
 import type {
+  AnnouncementItem,
   Bookmark,
   CampusEvent,
   Club,
@@ -9,8 +10,18 @@ import type {
   NotificationItem,
   Project,
   ProjectJoinRequest,
+  ReportItem,
   UserProfile,
 } from '@/types/campus'
+
+/**
+ * Local demo-only admin credentials used ONLY when Supabase is not configured.
+ * Replace with real Supabase authentication in production.
+ */
+export const DEMO_ADMIN_CREDENTIALS = {
+  email: 'admin@campus.edu',
+  password: 'rebuilt-admin-demo',
+} as const
 
 function makeEventSvg(title: string, subtitle: string, accent: string): string {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="420" viewBox="0 0 800 420">
@@ -131,6 +142,19 @@ export const INITIAL_USERS: UserProfile[] = [
     clubIds: ['club-music', 'club-literary'],
     role: 'student',
     joinedAt: daysAgo(45),
+  },
+  {
+    id: 'user-admin',
+    email: 'admin@campus.edu',
+    fullName: 'Vikram Rao',
+    department: 'Campus Administration',
+    academicYear: 'Faculty & Admin',
+    bio: 'Platform administrator overseeing student innovation initiatives, club governance, and community safety on REBUILT.',
+    skills: ['Community Moderation', 'Club Governance', 'Campus Operations'],
+    interests: ['Student Innovation', 'Campus Policy'],
+    clubIds: [],
+    role: 'admin',
+    joinedAt: daysAgo(365),
   },
 ]
 
@@ -1059,6 +1083,61 @@ export const INITIAL_NOTIFICATIONS: NotificationItem[] = [
     type: 'comment',
     isRead: true,
     createdAt: daysAgo(9),
+  },
+]
+
+export const INITIAL_REPORTS: ReportItem[] = [
+  {
+    id: 'rep-1',
+    reporterId: 'user-3',
+    targetType: 'discussion',
+    targetId: 'disc-2',
+    reason: 'Off-topic promotional links posted in the thread replies.',
+    status: 'Pending',
+    createdAt: daysAgo(1, 3),
+    updatedAt: daysAgo(1, 3),
+  },
+  {
+    id: 'rep-2',
+    reporterId: 'user-5',
+    targetType: 'idea',
+    targetId: 'idea-3',
+    reason: 'Duplicate submission of an already approved campus transit proposal.',
+    status: 'Pending',
+    createdAt: daysAgo(2, 5),
+    updatedAt: daysAgo(2, 5),
+  },
+  {
+    id: 'rep-3',
+    reporterId: 'user-4',
+    targetType: 'experience',
+    targetId: 'exp-2',
+    reason: 'Contains outdated event venue details from last semester.',
+    status: 'Dismissed',
+    reviewedBy: 'user-admin',
+    createdAt: daysAgo(4),
+    updatedAt: daysAgo(3),
+  },
+]
+
+export const INITIAL_ANNOUNCEMENTS: AnnouncementItem[] = [
+  {
+    id: 'ann-welcome',
+    authorId: 'user-admin',
+    title: 'Spring Semester Club Recruitment Open',
+    body: 'Explore technical and cultural chapters in Clubs & Chapters and submit your membership applications online.',
+    isActive: true,
+    createdAt: daysAgo(2),
+    updatedAt: daysAgo(2),
+  },
+  {
+    id: 'ann-hackathon',
+    authorId: 'user-admin',
+    title: 'HackCampus 2026 Project Submissions Due Friday',
+    body: 'Make sure your team repository link and open roles are updated in Project Collaboration before 11:59 PM.',
+    isActive: true,
+    createdAt: daysAgo(1),
+    updatedAt: daysAgo(1),
   },
 ]
 

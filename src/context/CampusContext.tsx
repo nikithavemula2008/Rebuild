@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import {
+  DEMO_ADMIN_CREDENTIALS,
+  INITIAL_ANNOUNCEMENTS,
   INITIAL_BOOKMARKS,
   INITIAL_CLUBS,
   INITIAL_COMMENTS,
@@ -10,6 +12,7 @@ import {
   INITIAL_NOTIFICATIONS,
   INITIAL_PROJECTS,
   INITIAL_PROJECT_JOIN_REQUESTS,
+  INITIAL_REPORTS,
   INITIAL_USERS,
 } from '@/data/mockData'
 import { isSupabaseConfigured, supabase } from '@/lib/supabase'
@@ -76,18 +79,8 @@ function getDefaultState(): StoredState {
     events: INITIAL_EVENTS,
     clubApplications: [],
     notifications: INITIAL_NOTIFICATIONS,
-    reports: [],
-    announcements: [
-      {
-        id: 'ann-welcome',
-        authorId: 'user-1',
-        title: 'Spring Semester Club Recruitment Open',
-        body: 'Explore technical and cultural chapters in Clubs & Chapters and submit your membership applications online.',
-        isActive: true,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-    ],
+    reports: INITIAL_REPORTS,
+    announcements: INITIAL_ANNOUNCEMENTS,
   }
 }
 
@@ -98,8 +91,13 @@ function loadInitialState(): StoredState {
     if (!raw) return getDefaultState()
     const parsed = JSON.parse(raw) as Partial<StoredState>
     const def = getDefaultState()
+    const parsedUsers = parsed.users?.length ? parsed.users : def.users
+    const hasAdmin = parsedUsers.some((u) => u.role === 'admin')
+    const mergedUsers = hasAdmin
+      ? parsedUsers
+      : [...parsedUsers, ...def.users.filter((u) => u.role === 'admin')]
     return {
-      users: parsed.users?.length ? parsed.users : def.users,
+      users: mergedUsers,
       currentUserId: parsed.currentUserId !== undefined ? parsed.currentUserId : def.currentUserId,
       clubs: parsed.clubs?.length ? parsed.clubs : def.clubs,
       ideas: parsed.ideas ?? def.ideas,
@@ -112,8 +110,8 @@ function loadInitialState(): StoredState {
       events: parsed.events ?? def.events,
       clubApplications: parsed.clubApplications ?? def.clubApplications,
       notifications: parsed.notifications ?? def.notifications,
-      reports: parsed.reports ?? def.reports,
-      announcements: parsed.announcements ?? def.announcements,
+      reports: parsed.reports?.length ? parsed.reports : hasAdmin ? [] : def.reports,
+      announcements: parsed.announcements?.length ? parsed.announcements : def.announcements,
     }
   } catch {
     return getDefaultState()
@@ -639,6 +637,12 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
       if (!existing || existing.role !== 'admin') {
         setState((prev) => ({ ...prev, currentUserId: null }))
         return { ok: false, error: "You don't have admin access" }
+      }
+      if (password.trim() !== DEMO_ADMIN_CREDENTIALS.password) {
+        return {
+          ok: false,
+          error: 'Invalid demo admin password. Click "Use demo admin" to fill the demo credentials.',
+        }
       }
       setState((prev) => ({ ...prev, currentUserId: existing.id }))
       showToast('Signed in as Admin', existing.fullName, 'success')
@@ -1706,10 +1710,15 @@ export function CampusProvider({ children }: { children: React.ReactNode }) {
       return
     }
     const fresh = getDefaultState()
-    setState(fresh)
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh))
-    showToast('Demo data restored', 'All sample posts and profiles are reset.', 'success')
-  }, [showToast])
+    const nextState: StoredState =
+      state.currentUserId &&
+      state.users.some((u) => u.id === state.currentUserId && u.role === 'admin')
+        ? { ...fresh, currentUserId: state.currentUserId }
+        : fresh
+    setState(nextState)
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState))
+    showToast('Demo data restored', 'All sample posts, reports, clubs, and profiles are reset.', 'success')
+  }, [state.currentUserId, state.users, showToast])
 
   const isAdmin = currentUser?.role === 'admin'
 

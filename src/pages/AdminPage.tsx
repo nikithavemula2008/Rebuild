@@ -15,6 +15,7 @@ import {
   Menu,
   MessageSquare,
   Plus,
+  RotateCcw,
   Search,
   ShieldAlert,
   Trash2,
@@ -81,6 +82,8 @@ export function AdminPage() {
     createAnnouncement,
     toggleAnnouncementActive,
     deleteAnnouncement,
+    resetDemoData,
+    isSupabaseReady,
   } = useCampus()
 
   const navigate = useNavigate()
@@ -427,6 +430,42 @@ export function AdminPage() {
             <h1 className="text-lg font-bold capitalize text-[#FFF8EC]">
               Admin · {tab}
             </h1>
+            <Badge variant="amber">Admin</Badge>
+          </div>
+          <div className="flex items-center gap-2">
+            {!isSupabaseReady && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setConfirmState({
+                    title: 'Reset demo data?',
+                    description:
+                      'This restores all sample users, ideas, projects, experiences, discussions, clubs, reports, and announcements to their initial state.',
+                    confirmLabel: 'Reset demo data',
+                    destructive: false,
+                    run: () => resetDemoData(),
+                  })
+                }
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Reset demo data</span>
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-[#C8C0B8] hover:text-red-300"
+              onClick={() => {
+                void logout()
+                navigate('/login')
+              }}
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Sign out</span>
+            </Button>
           </div>
           <Badge variant="default">
             <ShieldAlert className="h-3 w-3" />

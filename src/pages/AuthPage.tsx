@@ -30,6 +30,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input, Select, Textarea } from '@/components/ui/input'
 import { useCampus } from '@/context/CampusContext'
+import { DEMO_ADMIN_CREDENTIALS } from '@/data/mockData'
 
 const DEPARTMENTS = [
   'Computer Science & Engineering',
@@ -603,7 +604,10 @@ export function AuthPage() {
                         email (e.g. aarav.mehta@campus.edu).
                       </p>
                       <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                        {users.slice(0, 4).map((user) => (
+                        {users
+                          .filter((u) => u.role !== 'admin')
+                          .slice(0, 4)
+                          .map((user) => (
                           <button
                             key={user.id}
                             type="button"
@@ -622,6 +626,51 @@ export function AuthPage() {
                           </button>
                         ))}
                       </div>
+                    </div>
+                  )}
+
+                  {!isSupabaseReady && loginType === 'admin' && (
+                    <div className="mt-5 rounded-xl border border-[rgba(255,213,79,0.28)] bg-[#190B12]/90 p-3.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#FFD54F]/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#FFD54F]">
+                            Demo Login · Local Mode
+                          </span>
+                          <p className="mt-1 text-xs font-semibold text-[#FFF8EC]">
+                            Demo Admin Account (Vikram Rao)
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setEmail(DEMO_ADMIN_CREDENTIALS.email)
+                            setPassword(DEMO_ADMIN_CREDENTIALS.password)
+                            setError(null)
+                          }}
+                        >
+                          Use demo admin
+                        </Button>
+                      </div>
+                      <div className="mt-2.5 space-y-1 rounded-lg border border-[rgba(255,213,79,0.14)] bg-[#100D0E]/70 px-3 py-2 text-xs text-[#C8C0B8]">
+                        <p>
+                          Email:{' '}
+                          <code className="font-mono text-[#FFF8EC]">
+                            {DEMO_ADMIN_CREDENTIALS.email}
+                          </code>
+                        </p>
+                        <p>
+                          Password:{' '}
+                          <code className="font-mono text-[#FFF8EC]">
+                            {DEMO_ADMIN_CREDENTIALS.password}
+                          </code>
+                        </p>
+                      </div>
+                      <p className="mt-2 text-[11px] text-[#958B83]">
+                        Separate from student Aarav Mehta. This demo login is for local review and
+                        will use real Supabase auth once configured.
+                      </p>
                     </div>
                   )}
                 </CardContent>
